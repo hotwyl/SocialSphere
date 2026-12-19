@@ -6,9 +6,11 @@ interface PageGuideProps {
   description: string;
   example?: string;
   tips?: string[];
+  asH1?: boolean;
 }
 
-export const PageGuide: React.FC<PageGuideProps> = ({ title, description, example, tips }) => {
+export const PageGuide: React.FC<PageGuideProps> = ({ title, description, example, tips, asH1 = false }) => {
+  const Heading = asH1 ? 'h1' : 'h2';
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -22,9 +24,9 @@ export const PageGuide: React.FC<PageGuideProps> = ({ title, description, exampl
             <span className="w-7 h-7 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <i className="fas fa-compass text-xs"></i>
             </span>
-            <h2 className="font-display font-bold text-slate-900 dark:text-slate-100 text-sm">
+            <Heading className="font-display font-bold text-slate-900 dark:text-slate-100 text-sm">
               {title}
-            </h2>
+            </Heading>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
             {description}

@@ -505,7 +505,7 @@ export const CommunityPage: React.FC<CommunityPageProps> = ({
             return (
               <div
                 key={comm.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col hover:border-blue-300 dark:hover:border-blue-600 transition-colors"
+                className="surface-card surface-card-hover overflow-hidden flex flex-col"
               >
                 <button
                   type="button"

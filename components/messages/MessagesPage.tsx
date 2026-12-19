@@ -67,6 +67,7 @@ export const MessagesPage: React.FC<MessagesPageProps> = ({
   return (
     <div className="space-y-4">
       <PageGuide
+        asH1
         title="Mensagens Instantâneas (estilo MSN)"
         description="Converse em tempo real com seus amigos, inicie novas conversas ou use o clássico botão Chamar Atenção."
         example="Clique no ícone de edição ao lado de 'Conversas' para abrir um chat com qualquer contato."

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import type {
   Post,
   PostPoll,
@@ -26,20 +26,21 @@ import { RightSidebar } from './components/layout/RightSidebar';
 import { Breadcrumb, type BreadcrumbItem } from './components/layout/Breadcrumb';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Feed } from './components/feed/Feed';
-import { ProfilePage } from './components/profile/ProfilePage';
-import { MessagesPage } from './components/messages/MessagesPage';
-import { HashtagResultsPage } from './components/search/HashtagResultsPage';
-import { SearchResultsPage } from './components/search/SearchResultsPage';
-import { NotificationSettingsPage } from './components/settings/NotificationSettingsPage';
-import { LandingPage } from './components/landing/LandingPage';
 import { LegalModals } from './components/landing/LegalModals';
 import { CookieBanner } from './components/landing/CookieBanner';
-import { CommunityPage } from './components/community/CommunityPage';
-import { FriendsPage } from './components/friends/FriendsPage';
-import { MarketplacePage } from './components/marketplace/MarketplacePage';
-import { VideosPage } from './components/videos/VideosPage';
 import { ErrorPage, type ErrorCode } from './components/errors/ErrorPage';
 import { LoadingOverlay } from './components/ui/LoadingOverlay';
+
+const SearchResultsPage = lazy(() => import('./components/search/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage })));
+const CommunityPage = lazy(() => import('./components/community/CommunityPage').then((m) => ({ default: m.CommunityPage })));
+const MessagesPage = lazy(() => import('./components/messages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const ProfilePage = lazy(() => import('./components/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const FriendsPage = lazy(() => import('./components/friends/FriendsPage').then((m) => ({ default: m.FriendsPage })));
+const HashtagResultsPage = lazy(() => import('./components/search/HashtagResultsPage').then((m) => ({ default: m.HashtagResultsPage })));
+const MarketplacePage = lazy(() => import('./components/marketplace/MarketplacePage').then((m) => ({ default: m.MarketplacePage })));
+const LandingPage = lazy(() => import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+const NotificationSettingsPage = lazy(() => import('./components/settings/NotificationSettingsPage').then((m) => ({ default: m.NotificationSettingsPage })));
+const VideosPage = lazy(() => import('./components/videos/VideosPage').then((m) => ({ default: m.VideosPage })));
 import { clearReloadResubmissionState } from './utils/requestGuard';
 import { usePageSeo } from './utils/seo';
 import { showSwalAlert, showSwalConfirm, showSwalToast } from './utils/alerts';
@@ -958,7 +959,7 @@ const App: React.FC = () => {
 
   if (!hasEnteredApp) {
     return (
-      <>
+      <Suspense fallback={null}>
         <LandingPage
           theme={theme}
           onToggleTheme={handleToggleTheme}
@@ -968,7 +969,7 @@ const App: React.FC = () => {
           onSecurityAlert={handleSecurityAlert}
         />
         <LoadingOverlay isLoading={loadingState.active} message={loadingState.message} />
-      </>
+      </Suspense>
     );
   }
 
@@ -1261,7 +1262,7 @@ const App: React.FC = () => {
 
         <div className="lg:col-span-6 min-w-0">
           <Breadcrumb items={breadcrumbs} onNavigate={handleNavigate} />
-          {renderContent()}
+          <Suspense fallback={<div className="py-16 text-center text-slate-500" role="status"><i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Carregando...</div>}>{renderContent()}</Suspense>
         </div>
 
         <div className="hidden lg:block lg:col-span-3">

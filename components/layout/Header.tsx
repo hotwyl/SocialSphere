@@ -191,6 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center bg-slate-100/90 dark:bg-slate-800/90 neu-inset focus-within:bg-white dark:focus-within:bg-slate-950 focus-within:ring-2 focus-within:ring-blue-500 rounded-xl px-3.5 py-2 transition-all"
             >
               <SecurityFields csrfToken={csrfToken} honeypot={honeypot} onHoneypotChange={setHoneypot} />
+              <button type="submit" className="sr-only" tabIndex={-1}>Buscar</button>
               <i className="fas fa-magnifying-glass text-slate-400 text-sm"></i>
               <input
                 type="text"

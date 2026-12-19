@@ -110,7 +110,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={() => document.getElementById('acesso')?.scrollIntoView({ behavior: 'smooth' })}
-            className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold clay-tile hover:brightness-110 transition-all whitespace-nowrap shrink-0"
+            className="btn-brand px-4 py-2.5 text-sm whitespace-nowrap shrink-0"
           >
             Entrar Agora
           </button>
@@ -127,7 +127,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </p>
 
               <h1 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-display font-extrabold text-slate-900 dark:text-white leading-[1.1] tracking-tight [text-wrap:balance]">
-                A nostalgia das conexões reais com o design e a segurança de hoje.
+                A nostalgia das conexões reais com o design e a segurança de <span className="text-brand-gradient">hoje.</span>
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
@@ -217,7 +217,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-3 rounded-xl text-sm clay-tile hover:brightness-110 transition-all flex items-center justify-center gap-2"
+                  className="w-full btn-brand py-3 text-sm flex items-center justify-center gap-2"
                 >
                   <span>Entrar na Comunidade</span>
                   <i className="fas fa-arrow-right text-xs"></i>

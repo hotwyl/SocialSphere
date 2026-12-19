@@ -149,7 +149,7 @@ export const VideosPage: React.FC<VideosPageProps> = ({
           const showComments = openCommentsId === video.id;
 
           return (
-            <Card key={video.id} className="p-0 overflow-hidden">
+            <Card key={video.id} interactive className="p-0 overflow-hidden">
               {/* Author Header */}
               <div className="p-4 flex items-center justify-between gap-3">
                 {author && (

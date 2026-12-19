@@ -80,6 +80,7 @@ export const Feed: React.FC<FeedProps> = ({
   return (
     <div className="space-y-5">
       <PageGuide
+        asH1
         title="Feed da Comunidade"
         description="Acompanhe publicações cronológicas, vote em enquetes ao vivo, salve seus posts favoritos e compartilhe stories."
         example='Escreva "Explorando novos cafés em Floripa #cafe #fotografia" ou clique em "Enquete" para criar uma votação.'

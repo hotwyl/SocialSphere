@@ -233,7 +233,7 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
             filterBySearch(discoverUsers).map((person) => {
               const mutuals = person.friends.filter((id) => currentUser.friends.includes(id)).length;
               return (
-                <Card key={person.id} className="p-4 flex flex-col justify-between gap-4">
+                <Card key={person.id} interactive className="p-4 flex flex-col justify-between gap-4">
                   <button
                     type="button"
                     onClick={() => onNavigate({ type: 'profile', userId: person.id })}
