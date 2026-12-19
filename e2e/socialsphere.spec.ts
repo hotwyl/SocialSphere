@@ -21,4 +21,11 @@ test('Fluxo E2E SocialSphere Stack 2 (React Router 7 + Analytics + Empregos & Fr
 
   await page.locator('button:has-text("Tabela Comparativa")').click();
   await expect(page.locator('table')).toBeVisible();
+
+  // Navega para Arena de Jogos e valida catálogo, desafios online e ranking
+  await page.locator('aside button:has-text("Jogos & Desafios")').first().click();
+  await expect(page).toHaveURL(/\/jogos/);
+  await expect(page.locator('h1:has-text("Jogos, Ranking & Desafios Online")')).toBeVisible();
+  await page.locator('button:has-text("Ranking & Pódio")').click();
+  await expect(page.locator('h2:has-text("Pódio Geral da Comunidade")')).toBeVisible();
 });

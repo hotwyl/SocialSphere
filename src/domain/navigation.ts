@@ -1,3 +1,5 @@
+import type { GameId } from './types.ts';
+
 export type View =
   | { type: 'feed' }
   | { type: 'profile'; userId: string }
@@ -12,4 +14,6 @@ export type View =
   | { type: 'jobs' }
   | { type: 'analytics' }
   | { type: 'videos' }
+  | { type: 'events' }
+  | { type: 'games'; gameId?: GameId }
   | { type: 'error'; code: 403 | 404 | 429 | 500; message?: string };

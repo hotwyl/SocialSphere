@@ -1,22 +1,38 @@
-import React, { useState } from 'react';
-import type { User } from '../../../domain/types';
+import React, { useEffect, useRef, useState } from 'react';
+import type { Community, User } from '../../../domain/types';
 import { UserStatus } from '../../../domain/types';
 import { Avatar } from '../../../shared/components/Avatar';
 import { Tooltip } from '../../../shared/components/Tooltip';
+import { SecurityFields } from '../../../shared/components/SecurityFields';
 import { PROFILE_THEMES } from '../../../domain/rules/profile';
 import { getBadgeById } from '../../../domain/rules/badges';
-import { sanitizeUrl } from '../../../infrastructure/security/security';
+import {
+  computeAffinityScore,
+  computeDegreesOfSeparation,
+  hasSharedEducation,
+} from '../../../domain/rules/networkGraph';
+import { getCsrfToken, sanitizeText, sanitizeUrl, validateSecureForm } from '../../../infrastructure/security/security';
+import { UserSkillSchema } from '../../../domain/schemas/socialSchemas';
 import { Icon } from '@iconify/react';
 import type { ExternalLinkPlatform, ProfileBadge } from '../../../domain/types';
 
 interface ProfileHeaderProps {
   user: User;
+  currentUser?: User;
+  users?: User[];
+  communities?: Community[];
   isCurrentUser: boolean;
   isFriend: boolean;
   onEdit: () => void;
   onOpenSettings?: () => void;
   onToggleFriend: () => void;
   onMessage: () => void;
+  onToggleFan?: () => void;
+  onSendLuv?: () => void;
+  onAddSkill?: (skillName: string) => void;
+  onRemoveSkill?: (skillName: string) => void;
+  onEndorseSkill?: (skillName: string) => void;
+  onSecurityAlert?: (msg: string) => void;
 }
 
 const LINK_ICONS: Record<ExternalLinkPlatform, string> = {
@@ -46,19 +62,123 @@ const Stat: React.FC<{ value: number; label: string }> = ({ value, label }) => (
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   user,
+  currentUser,
+  users = [],
+  communities = [],
   isCurrentUser,
   isFriend,
   onEdit,
   onOpenSettings,
   onToggleFriend,
   onMessage,
+  onToggleFan,
+  onSendLuv,
+  onAddSkill,
+  onRemoveSkill,
+  onEndorseSkill,
+  onSecurityAlert,
 }) => {
   const st = statusStyles[user.status];
   const theme = PROFILE_THEMES[user.profileTheme || 'aurora'];
   const [isPlayingSong, setIsPlayingSong] = useState(false);
+  const [newSkillDraft, setNewSkillDraft] = useState('');
+  const [skillHoneypot, setSkillHoneypot] = useState('');
+  const audioTimerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const csrfToken = getCsrfToken();
+
   const equippedBadges = (user.equippedBadges || [])
     .map((id) => getBadgeById(id))
     .filter((b): b is ProfileBadge => Boolean(b));
+
+  const isFan = currentUser ? (user.fans || []).includes(currentUser.id) : false;
+  const hasSentLuv = currentUser ? (user.luvsBy || []).includes(currentUser.id) : false;
+  const degreeInfo =
+    !isCurrentUser && currentUser && users.length > 0
+      ? computeDegreesOfSeparation(users, currentUser.id, user.id)
+      : null;
+  const affinityInfo =
+    !isCurrentUser && currentUser
+      ? computeAffinityScore({ currentUser, targetUser: user, communities })
+      : null;
+  const sameClass = !isCurrentUser && currentUser ? hasSharedEducation(currentUser, user) : false;
+
+  useEffect(() => {
+    if (!isPlayingSong) {
+      if (audioTimerRef.current) {
+        window.clearInterval(audioTimerRef.current);
+        audioTimerRef.current = null;
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+      return;
+    }
+
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const notes = [261.63, 329.63, 392.0, 493.88];
+      let step = 0;
+
+      const playTone = () => {
+        if (ctx.state === 'closed') return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = notes[step % notes.length];
+        step += 1;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.025, ctx.currentTime + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      };
+
+      playTone();
+      audioTimerRef.current = window.setInterval(playTone, 650);
+    } catch {
+      // Fallback silencioso caso o navegador bloqueie Web Audio
+    }
+
+    return () => {
+      if (audioTimerRef.current) {
+        window.clearInterval(audioTimerRef.current);
+        audioTimerRef.current = null;
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, [isPlayingSong]);
+
+  const handleAddSkillSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onAddSkill || !newSkillDraft.trim()) return;
+    const check = validateSecureForm({
+      values: [newSkillDraft],
+      csrfToken,
+      honeypotValue: skillHoneypot,
+    });
+    if (!check.valid) {
+      onSecurityAlert?.(check.reason || 'Competência bloqueada por segurança.');
+      return;
+    }
+    const parsed = UserSkillSchema.safeParse({ name: newSkillDraft });
+    if (!parsed.success) {
+      onSecurityAlert?.(parsed.error.issues[0]?.message || 'Nome de competência inválido.');
+      return;
+    }
+    onAddSkill(sanitizeText(parsed.data.name));
+    setNewSkillDraft('');
+    setSkillHoneypot('');
+  };
 
   return (
     <div className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden transition-colors ${theme.borderClass}`}>
@@ -142,6 +262,33 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 ))}
               </div>
             )}
+
+            {!isCurrentUser && (degreeInfo || affinityInfo || sameClass) && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                {degreeInfo && degreeInfo.degree !== null && (
+                  <Tooltip content="Conexão em graus de separação (SixDegrees)">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[11px] font-semibold">
+                      <i className="fas fa-diagram-project text-[10px]"></i>
+                      <span>{degreeInfo.label}</span>
+                    </span>
+                  </Tooltip>
+                )}
+                {affinityInfo && (
+                  <Tooltip content={`Afinidade estimada: ${affinityInfo.reasons.join(' · ')}`}>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
+                      <i className="fas fa-sparkles text-[10px]"></i>
+                      <span>{affinityInfo.score}% afinidade</span>
+                    </span>
+                  </Tooltip>
+                )}
+                {sameClass && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                    <i className="fas fa-user-graduate text-[10px]"></i>
+                    <span>Mesma Turma</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -188,6 +335,39 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   <i className="fas fa-comment-dots text-xs"></i>
                   <span>Mensagem</span>
                 </button>
+                {onToggleFan && (
+                  <Tooltip content="Tornar-se fã deste perfil (Orkut)">
+                    <button
+                      type="button"
+                      onClick={onToggleFan}
+                      className={`text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                        isFan
+                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                      }`}
+                    >
+                      <i className={`${isFan ? 'fas' : 'far'} fa-star text-amber-500`}></i>
+                      <span>{isFan ? 'Sou Fã' : 'Virar Fã'}</span>
+                    </button>
+                  </Tooltip>
+                )}
+                {onSendLuv && (
+                  <Tooltip content="Enviar um Luv diário de carinho (Bebo)">
+                    <button
+                      type="button"
+                      onClick={onSendLuv}
+                      disabled={hasSentLuv}
+                      className={`text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                        hasSentLuv
+                          ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
+                      }`}
+                    >
+                      <i className="fas fa-heart"></i>
+                      <span>{hasSentLuv ? 'Luv Enviado' : 'Enviar Luv'}</span>
+                    </button>
+                  </Tooltip>
+                )}
               </>
             )}
           </div>
@@ -268,10 +448,87 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         )}
 
-        <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-8">
+        {/* Competências & Endossos (LinkedIn) */}
+        {((user.skills && user.skills.length > 0) || (isCurrentUser && onAddSkill)) && (
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Competências &amp; Recomendações (LinkedIn)
+              </p>
+              {!isCurrentUser && onEndorseSkill && (
+                <span className="text-[11px] text-slate-400">Clique para recomendar</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(user.skills || []).map((skill) => {
+                const endorsed = currentUser ? skill.endorsedBy.includes(currentUser.id) : false;
+                return (
+                  <div
+                    key={skill.name}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-semibold transition-colors ${
+                      endorsed
+                        ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                        : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <span>{skill.name}</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-white/80 dark:bg-slate-900 font-mono text-[10px] tabular-nums">
+                      {skill.endorsedBy.length}
+                    </span>
+                    {!isCurrentUser && onEndorseSkill && (
+                      <button
+                        type="button"
+                        onClick={() => onEndorseSkill(skill.name)}
+                        aria-label={`Recomendar ${skill.name}`}
+                        className="text-blue-600 dark:text-blue-400 hover:underline ml-0.5 text-[11px]"
+                      >
+                        {endorsed ? '✓' : '+1'}
+                      </button>
+                    )}
+                    {isCurrentUser && onRemoveSkill && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveSkill(skill.name)}
+                        aria-label={`Remover competência ${skill.name}`}
+                        className="text-slate-400 hover:text-rose-500 ml-0.5"
+                      >
+                        <i className="fas fa-xmark text-[10px]"></i>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {isCurrentUser && onAddSkill && (
+              <form onSubmit={handleAddSkillSubmit} autoComplete="off" className="flex gap-2 max-w-sm relative">
+                <SecurityFields csrfToken={csrfToken} honeypot={skillHoneypot} onHoneypotChange={setSkillHoneypot} />
+                <input
+                  type="text"
+                  autoComplete="off"
+                  maxLength={40}
+                  value={newSkillDraft}
+                  onChange={(e) => setNewSkillDraft(e.target.value)}
+                  placeholder="Nova competência (ex: UI Motion)..."
+                  className="flex-1 bg-slate-100 dark:bg-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+                <button
+                  type="submit"
+                  disabled={!newSkillDraft.trim()}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold disabled:opacity-40"
+                >
+                  Adicionar
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-6 sm:gap-8">
           <Stat value={user.friends.length} label="Amigos" />
           <Stat value={user.followers} label="Seguidores" />
           <Stat value={user.following} label="Seguindo" />
+          <Stat value={(user.fans || []).length} label="Fãs (Orkut)" />
+          <Stat value={user.luvsCount ?? (user.luvsBy || []).length} label="Luvs ♥ (Bebo)" />
         </div>
       </div>
     </div>

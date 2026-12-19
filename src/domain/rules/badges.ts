@@ -49,6 +49,38 @@ export const BADGE_CATALOG: ProfileBadge[] = [
     colorClass: 'from-amber-500 to-orange-600',
     rarity: 'Lendário',
   },
+  {
+    id: 'badge-arena-champion',
+    name: 'Campeão da Arena',
+    description: 'Competiu em jogos de plataforma, duelos online e clássicos das redes sociais.',
+    icon: 'fas fa-gamepad',
+    colorClass: 'from-fuchsia-600 to-indigo-600',
+    rarity: 'Épico',
+  },
+  {
+    id: 'badge-connector',
+    name: 'Conector de Graus',
+    description: 'Conectou turmas, endossou habilidades e ampliou sua rede em múltiplos graus.',
+    icon: 'fas fa-circle-nodes',
+    colorClass: 'from-cyan-600 to-blue-600',
+    rarity: 'Raro',
+  },
+  {
+    id: 'badge-live-star',
+    name: 'Estrela Ao Vivo',
+    description: 'Participou de transmissões ao vivo, salas de voz e duetos de Shorts.',
+    icon: 'fas fa-tower-broadcast',
+    colorClass: 'from-rose-600 to-pink-600',
+    rarity: 'Épico',
+  },
+  {
+    id: 'badge-note-guardian',
+    name: 'Guardião de Contexto',
+    description: 'Contribuiu com Notas da Comunidade úteis para manter conversas transparentes.',
+    icon: 'fas fa-shield-halved',
+    colorClass: 'from-teal-600 to-emerald-600',
+    rarity: 'Lendário',
+  },
 ];
 
 export function getBadgeById(id: string): ProfileBadge | undefined {

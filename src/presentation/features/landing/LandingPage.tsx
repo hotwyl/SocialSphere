@@ -405,6 +405,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <span>Páginas de erro 403/404/429/500</span>
                 </div>
               </article>
+
+              <article className="md:col-span-3 surface-card rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border border-fuchsia-200/60 dark:border-fuchsia-900/50">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-indigo-600 text-white flex items-center justify-center clay-tile">
+                      <i className="fas fa-gamepad text-base"></i>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-300 text-[11px] font-bold uppercase tracking-wider">
+                      Novidade · 6 Jogos Integrados
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-display font-bold text-slate-900 dark:text-slate-100">
+                    05. Arena de Jogos de Plataforma, Ranking &amp; Duelos Online
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                    Dispute recordes em jogos de plataforma 2D (*Salto Aurora* e *Torre Celeste*), desafie usuários online no *Liga 4* e no *Perguntados Arena*, e divirta-se com sucessos das redes sociais como *2048 Social* e *Palavras em Rede*.
+                  </p>
+                </div>
+                <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                  <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200">
+                    Ranking Geral &amp; Pódio
+                  </span>
+                  <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200">
+                    Desafios 1v1 ao Vivo
+                  </span>
+                </div>
+              </article>
             </div>
           </div>
         </section>

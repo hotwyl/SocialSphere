@@ -55,6 +55,8 @@ test('SEO/GEO/AEO: resolve títulos, descrições pt-BR, caminhos e noIndex em t
     { type: 'jobs' },
     { type: 'analytics' },
     { type: 'videos' },
+    { type: 'games' },
+    { type: 'games', gameId: 'duelo-liga4' },
     { type: 'settings' },
     { type: 'hashtag', tag: 'fotografia' },
     { type: 'search', query: 'Alice' },

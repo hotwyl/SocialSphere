@@ -1,18 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import type { VideoPost, User } from '../../../domain/types';
+import type { Community, LiveChatMessage, VideoPost, User } from '../../../domain/types';
 import type { View } from '../../../domain/navigation';
-import { CURATED_GALLERY } from '../../../infrastructure/data/seed';
+import { CURATED_GALLERY, LIVE_CHAT_SEED } from '../../../infrastructure/data/seed';
 import { Card } from '../../../shared/components/Card';
 import { Avatar } from '../../../shared/components/Avatar';
 import { PageGuide } from '../../../shared/components/PageGuide';
 import { Tooltip } from '../../../shared/components/Tooltip';
 import { SecurityFields } from '../../../shared/components/SecurityFields';
+import { LiveStreamRoom } from './LiveStreamRoom';
 import { getCsrfToken, sanitizeText, sanitizeUrl, validateSecureForm } from '../../../infrastructure/security/security';
 import { useGuardedSubmit } from '../../../application/hooks/requestGuard';
+import { TRENDING_SHORT_AUDIO_TRACKS } from '../../../domain/rules/socialExpansion';
 
 interface VideosPageProps {
   videos: VideoPost[];
   users: User[];
+  communities?: Community[];
+  liveMessages?: LiveChatMessage[];
   currentUser: User;
   onToggleLikeVideo: (videoId: string) => void;
   onAddVideoComment: (videoId: string, text: string) => void;
@@ -25,7 +29,11 @@ interface VideosPageProps {
     thumbnail: string;
     format: 'landscape' | 'short';
     musicTrack?: string;
+    duetFromVideoId?: string;
+    duetFromTitle?: string;
+    loopSixSeconds?: boolean;
   }) => void;
+  onNotifyToast?: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
   onNavigate: (view: View) => void;
   onSecurityAlert?: (message: string) => void;
 }
@@ -36,24 +44,29 @@ const VIDEO_CATEGORIES: VideoPost['category'][] = ['Fotografia', 'Tecnologia', '
 export const VideosPage: React.FC<VideosPageProps> = ({
   videos,
   users,
+  communities = [],
+  liveMessages = LIVE_CHAT_SEED,
   currentUser,
   onToggleLikeVideo,
   onAddVideoComment,
   onIncrementView,
   onAddVideo,
+  onNotifyToast,
   onNavigate,
   onSecurityAlert,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState('Todos');
-  const [viewMode, setViewMode] = useState<'feed' | 'shorts'>('feed');
+  const [viewMode, setViewMode] = useState<'feed' | 'shorts' | 'live'>('feed');
   const [shortIndex, setShortIndex] = useState(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playbackSpeed, setPlaybackSpeed] = useState<1 | 1.5 | 2>(1);
+  const [vineLoop, setVineLoop] = useState(false);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [honeypot, setHoneypot] = useState('');
 
-  // Modal de publicação de vídeo / Short
+  // Modal de publicação de vídeo / Short / Dueto
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -61,6 +74,8 @@ export const VideosPage: React.FC<VideosPageProps> = ({
   const [newFormat, setNewFormat] = useState<'landscape' | 'short'>('short');
   const [newMusic, setNewMusic] = useState('');
   const [newThumb, setNewThumb] = useState<string>(CURATED_GALLERY[0].url);
+  const [duetSource, setDuetSource] = useState<{ id: string; title: string } | null>(null);
+  const [loopSixSeconds, setLoopSixSeconds] = useState(false);
   const [createHoneypot, setCreateHoneypot] = useState('');
 
   const csrfToken = getCsrfToken();
@@ -68,18 +83,22 @@ export const VideosPage: React.FC<VideosPageProps> = ({
 
   useEffect(() => {
     if (!playingId) return;
+    const step = 2 * playbackSpeed;
     const interval = window.setInterval(() => {
       setProgress((prev) => {
         const current = prev[playingId] || 0;
         if (current >= 100) {
+          if (vineLoop) {
+            return { ...prev, [playingId]: 0 };
+          }
           setPlayingId(null);
           return { ...prev, [playingId]: 0 };
         }
-        return { ...prev, [playingId]: current + 2 };
+        return { ...prev, [playingId]: Math.min(100, current + step) };
       });
     }, 250);
     return () => window.clearInterval(interval);
-  }, [playingId]);
+  }, [playingId, playbackSpeed, vineLoop]);
 
   const filteredVideos = videos.filter((v) => {
     if (selectedCategory !== 'Todos' && v.category !== selectedCategory) return false;
@@ -87,14 +106,43 @@ export const VideosPage: React.FC<VideosPageProps> = ({
     return true;
   });
 
-  const activeShort = viewMode === 'shorts' && filteredVideos.length > 0
-    ? filteredVideos[shortIndex % filteredVideos.length]
+  const filteredCount = filteredVideos.length;
+  const activeShort = viewMode === 'shorts' && filteredCount > 0
+    ? filteredVideos[shortIndex % filteredCount]
     : null;
 
   const handleStepShort = (delta: number) => {
-    if (filteredVideos.length === 0) return;
+    if (filteredCount === 0) return;
     setPlayingId(null);
-    setShortIndex((prev) => (prev + delta + filteredVideos.length) % filteredVideos.length);
+    setShortIndex((prev) => (prev + delta + filteredCount) % filteredCount);
+  };
+
+  useEffect(() => {
+    if (viewMode !== 'shorts' || filteredCount === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setPlayingId(null);
+        setShortIndex((prev) => (prev + 1) % filteredCount);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setPlayingId(null);
+        setShortIndex((prev) => (prev - 1 + filteredCount) % filteredCount);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewMode, filteredCount]);
+
+  const handleOpenDuetModal = (video: VideoPost) => {
+    setDuetSource({ id: video.id, title: video.title });
+    setNewFormat('short');
+    setNewCategory(video.category);
+    setNewMusic(video.musicTrack || '');
+    setNewTitle(`Dueto com: ${video.title.slice(0, 48)}`);
+    setShowCreateModal(true);
   };
 
   const handleCreateVideoSubmit = (e: React.FormEvent) => {
@@ -125,14 +173,19 @@ export const VideosPage: React.FC<VideosPageProps> = ({
           title: cleanTitle,
           description: cleanDesc,
           category: newCategory,
-          duration: newFormat === 'short' ? '00:15' : '05:20',
+          duration: newFormat === 'short' ? (loopSixSeconds ? '00:06' : '00:15') : '05:20',
           thumbnail: safeThumb,
           format: newFormat,
           musicTrack: newFormat === 'short' ? cleanMusic || 'Áudio Original · SocialSphere' : undefined,
+          duetFromVideoId: duetSource?.id,
+          duetFromTitle: duetSource?.title,
+          loopSixSeconds: newFormat === 'short' ? loopSixSeconds : undefined,
         });
         setNewTitle('');
         setNewDesc('');
         setNewMusic('');
+        setDuetSource(null);
+        setLoopSixSeconds(false);
         setCreateHoneypot('');
         setSelectedCategory('Todos');
         setViewMode(newFormat === 'short' ? 'shorts' : 'feed');
@@ -198,10 +251,10 @@ export const VideosPage: React.FC<VideosPageProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-display font-bold text-slate-900 dark:text-slate-100">
-              Vídeos &amp; Shorts
+              Vídeos, Shorts &amp; Lives
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Histórias, bastidores, tutoriais e vídeos curtos verticais (Reels, TikTok e Shorts).
+              Histórias, transmissões ao vivo (YouTube · Twitch · Periscope) e Shorts verticais com duetos e trilhas (TikTok · Kwai · Vine · Musical.ly).
             </p>
           </div>
           {onAddVideo && (
@@ -250,8 +303,23 @@ export const VideosPage: React.FC<VideosPageProps> = ({
             >
               <i className="fas fa-mobile-screen-button"></i>
               <span>Shorts &amp; Reels</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
-                Novo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('live');
+                setPlayingId(null);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                viewMode === 'live'
+                  ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <i className="fas fa-tower-broadcast"></i>
+              <span>Ao Vivo</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[10px] font-bold">
+                Live
               </span>
             </button>
           </div>
@@ -278,7 +346,17 @@ export const VideosPage: React.FC<VideosPageProps> = ({
         </div>
       </Card>
 
-      {viewMode === 'shorts' && activeShort ? (
+      {viewMode === 'live' ? (
+        <LiveStreamRoom
+          users={users}
+          currentUser={currentUser}
+          liveCommunities={communities.filter((c) => c.isLive)}
+          initialMessages={liveMessages}
+          onNavigate={onNavigate}
+          onNotifyToast={onNotifyToast}
+          onSecurityAlert={onSecurityAlert}
+        />
+      ) : viewMode === 'shorts' && activeShort ? (
         (() => {
           const sAuthor = users.find((u) => u.id === activeShort.authorId);
           const sLiked = activeShort.likes.includes(currentUser.id);
@@ -289,11 +367,33 @@ export const VideosPage: React.FC<VideosPageProps> = ({
 
           return (
             <Card className="p-4 sm:p-6">
-              <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                  Short {currentPos} de {filteredVideos.length} · Formato 9:16
+                  Short {currentPos} de {filteredVideos.length} · Formato 9:16 (↑/↓)
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setVineLoop((prev) => !prev)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                      vineLoop
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                    title="Repetir continuamente estilo Vine"
+                  >
+                    <i className="fas fa-repeat mr-1"></i>Loop Vine
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlaybackSpeed((prev) => (prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1))
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200"
+                    title="Velocidade de reprodução"
+                  >
+                    {playbackSpeed}x
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleStepShort(-1)}
@@ -380,10 +480,31 @@ export const VideosPage: React.FC<VideosPageProps> = ({
                         {activeShort.comments.length}
                       </span>
                     </button>
+
+                    {onAddVideo && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDuetModal(activeShort)}
+                        aria-label="Fazer Dueto"
+                        title="Fazer Dueto / Remix (TikTok / Kwai / Musical.ly)"
+                        className="flex flex-col items-center gap-1 text-white"
+                      >
+                        <span className="w-11 h-11 rounded-full bg-black/45 hover:bg-indigo-600/80 backdrop-blur-md flex items-center justify-center transition-colors">
+                          <i className="fas fa-code-branch text-base"></i>
+                        </span>
+                        <span className="text-[10px] font-bold">Dueto</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Bottom Metadata & Scrubber */}
                   <div className="absolute bottom-0 left-0 right-0 p-4 pr-16 space-y-2 text-white">
+                    {activeShort.duetFromTitle && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600/85 text-white text-[10px] font-bold">
+                        <i className="fas fa-code-branch"></i>
+                        <span className="truncate max-w-[200px]">Dueto de: {activeShort.duetFromTitle}</span>
+                      </span>
+                    )}
                     {sAuthor && (
                       <button
                         type="button"
@@ -693,9 +814,23 @@ export const VideosPage: React.FC<VideosPageProps> = ({
               </div>
 
               {newFormat === 'short' && (
-                <div>
+                <div className="space-y-2">
+                  {duetSource && (
+                    <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-indigo-700 dark:text-indigo-300 truncate">
+                        <i className="fas fa-code-branch mr-1.5"></i>Dueto com: {duetSource.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDuetSource(null)}
+                        className="text-indigo-600 hover:underline ml-2 shrink-0"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  )}
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Trilha Sonora (opcional)
+                    Trilha Sonora / Dublagem (Musical.ly · TikTok)
                   </label>
                   <input
                     type="text"
@@ -706,6 +841,31 @@ export const VideosPage: React.FC<VideosPageProps> = ({
                     placeholder="Ex.: Bossa Lo-Fi · Áudio Original"
                     className="w-full bg-slate-100 dark:bg-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   />
+                  <div className="flex flex-wrap gap-1">
+                    {TRENDING_SHORT_AUDIO_TRACKS.map((track) => (
+                      <button
+                        key={track}
+                        type="button"
+                        onClick={() => setNewMusic(track)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          newMusic === track
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        ♪ {track}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={loopSixSeconds}
+                      onChange={(e) => setLoopSixSeconds(e.target.checked)}
+                      className="w-4 h-4 rounded accent-blue-600"
+                    />
+                    <span>Formato Loop Rápido de 6 segundos (estilo Vine)</span>
+                  </label>
                 </div>
               )}
 

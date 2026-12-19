@@ -1,5 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { FriendCircle, User, PostVisibility, PostPoll } from '../../../domain/types';
+import type {
+  FriendCircle,
+  User,
+  PostVisibility,
+  PostPoll,
+  PostMood,
+  PostPhotoFilter,
+} from '../../../domain/types';
 import { CURATED_GALLERY } from '../../../infrastructure/data/seed';
 import { Card } from '../../../shared/components/Card';
 import { Avatar } from '../../../shared/components/Avatar';
@@ -9,6 +16,17 @@ import { getCsrfToken, validateSecureForm, sanitizeText, sanitizeUrl } from '../
 import { readValidatedImageDataUrl } from '../../../infrastructure/security/fileValidation';
 import { useGuardedSubmit } from '../../../application/hooks/requestGuard';
 import { FRIEND_CIRCLES, normalizeThreadParts } from '../../../domain/rules/socialFeatures';
+import { PHOTO_FILTERS, POST_MOODS, getPhotoFilterCss } from '../../../domain/rules/socialExpansion';
+
+export interface CreatePostExtra {
+  threadParts?: string[];
+  circleFilter?: FriendCircle;
+  images?: string[];
+  photoFilter?: PostPhotoFilter;
+  mood?: PostMood;
+  postKind?: 'standard' | 'journal';
+  articleTitle?: string;
+}
 
 interface CreatePostProps {
   currentUser: User;
@@ -17,7 +35,7 @@ interface CreatePostProps {
     visibility: PostVisibility,
     image?: string,
     poll?: PostPoll,
-    extra?: { threadParts?: string[]; circleFilter?: FriendCircle }
+    extra?: CreatePostExtra
   ) => void;
   onSecurityAlert: (msg: string) => void;
 }
@@ -35,7 +53,12 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 }) => {
   const [postContent, setPostContent] = useState('');
   const [visibility, setVisibility] = useState<PostVisibility>('Public');
-  const [image, setImage] = useState<string>('');
+  const [images, setImages] = useState<string[]>([]);
+  const [photoFilter, setPhotoFilter] = useState<PostPhotoFilter>('original');
+  const [mood, setMood] = useState<PostMood | ''>('');
+  const [showMoodPicker, setShowMoodPicker] = useState(false);
+  const [showJournalBuilder, setShowJournalBuilder] = useState(false);
+  const [articleTitle, setArticleTitle] = useState('');
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
   const [showPollBuilder, setShowPollBuilder] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -62,12 +85,20 @@ export const CreatePost: React.FC<CreatePostProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const appendImageSafely = (url: string) => {
+    setImages((prev) => {
+      if (prev.includes(url)) return prev;
+      if (prev.length >= 4) return [...prev.slice(1), url];
+      return [...prev, url];
+    });
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const result = await readValidatedImageDataUrl(file);
     if (result.dataUrl) {
-      setImage(result.dataUrl);
+      appendImageSafely(result.dataUrl);
       setShowPhotoPicker(false);
     } else if (result.reason) {
       onSecurityAlert(result.reason);
@@ -80,7 +111,7 @@ export const CreatePost: React.FC<CreatePostProps> = ({
       onSecurityAlert('URL de imagem inválida ou bloqueada por segurança.');
       return;
     }
-    setImage(safe);
+    appendImageSafely(safe);
     setImageUrlInput('');
     setShowPhotoPicker(false);
   };
@@ -91,11 +122,12 @@ export const CreatePost: React.FC<CreatePostProps> = ({
     const hasValidPoll = showPollBuilder && pollQuestion.trim().length > 0 && filledPollOptions.length >= 2;
 
     const filledThreadParts = showThreadBuilder ? normalizeThreadParts(threadParts) : [];
+    const hasImages = images.length > 0;
 
-    if (!postContent.trim() && !image && !hasValidPoll) return;
+    if (!postContent.trim() && !hasImages && !hasValidPoll) return;
 
     const check = validateSecureForm({
-      values: [postContent, image, pollQuestion, ...filledPollOptions, ...filledThreadParts],
+      values: [postContent, articleTitle, ...images, pollQuestion, ...filledPollOptions, ...filledThreadParts],
       csrfToken,
       honeypotValue: honeypot,
     });
@@ -106,7 +138,9 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 
     const safeText =
       sanitizeText(postContent) || (hasValidPoll ? 'Nova enquete aberta para votação!' : 'Nova foto compartilhada');
-    const safeImage = image ? sanitizeUrl(image) : undefined;
+    const safeImages = images.map((img) => sanitizeUrl(img)).filter(Boolean);
+    const safeImage = safeImages[0];
+    const safeArticleTitle = showJournalBuilder ? sanitizeText(articleTitle).slice(0, 120) : '';
     const safeThreads = filledThreadParts.map((t) => sanitizeText(t)).filter(Boolean);
     const pollPayload: PostPoll | undefined = hasValidPoll
       ? {
@@ -121,16 +155,26 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 
     guardedSubmit(
       'create_post',
-      `${safeText}|${visibility}|${safeImage || ''}|${pollPayload?.question || ''}|${safeThreads.join('|')}`,
+      `${safeText}|${visibility}|${safeImages.join(',')}|${pollPayload?.question || ''}|${safeThreads.join('|')}|${safeArticleTitle}`,
       () => {
         onAddPost(safeText, visibility, safeImage || undefined, pollPayload, {
           threadParts: safeThreads.length > 0 ? safeThreads : undefined,
           circleFilter: visibility === 'Friends' && circleFilter ? circleFilter : undefined,
+          images: safeImages.length > 1 ? safeImages : undefined,
+          photoFilter: safeImages.length > 0 && photoFilter !== 'original' ? photoFilter : undefined,
+          mood: mood || undefined,
+          postKind: showJournalBuilder && safeArticleTitle ? 'journal' : undefined,
+          articleTitle: safeArticleTitle || undefined,
         });
         setPostContent('');
         setVisibility('Public');
         setCircleFilter('');
-        setImage('');
+        setImages([]);
+        setPhotoFilter('original');
+        setMood('');
+        setShowMoodPicker(false);
+        setShowJournalBuilder(false);
+        setArticleTitle('');
         setShowPhotoPicker(false);
         setShowPollBuilder(false);
         setShowThreadBuilder(false);
@@ -145,7 +189,7 @@ export const CreatePost: React.FC<CreatePostProps> = ({
   const filledPollCount = pollOptions.filter((o) => o.trim()).length;
   const canSubmit =
     Boolean(postContent.trim()) ||
-    Boolean(image) ||
+    images.length > 0 ||
     (showPollBuilder && Boolean(pollQuestion.trim()) && filledPollCount >= 2);
 
   return (
@@ -156,37 +200,122 @@ export const CreatePost: React.FC<CreatePostProps> = ({
         <div className="flex items-start gap-3">
           <Avatar src={currentUser.avatar} alt={currentUser.name} size="md" bgClass={currentUser.avatarBg} />
           <div className="flex-1 min-w-0">
+            {showJournalBuilder && (
+              <input
+                type="text"
+                autoComplete="off"
+                maxLength={120}
+                value={articleTitle}
+                onChange={(e) => setArticleTitle(e.target.value)}
+                placeholder="Título do Diário / Artigo (estilo Tumblr · LiveJournal)..."
+                className="w-full mb-2 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-xl px-3.5 py-2 text-sm font-display font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+              />
+            )}
             <textarea
               value={postContent}
               autoComplete="off"
               onChange={(e) => setPostContent(e.target.value)}
-              placeholder={`No que você está pensando, ${currentUser.name.split(' ')[0]}? Ex.: "Passeio no parque hoje #fotografia #natureza"`}
+              placeholder={
+                showJournalBuilder
+                  ? 'Escreva seu relato, diário ou crônica criativa com liberdade...'
+                  : `No que você está pensando, ${currentUser.name.split(' ')[0]}? Ex.: "Passeio no parque hoje #fotografia #natureza"`
+              }
               className="w-full bg-slate-100/90 dark:bg-slate-800/90 neu-inset rounded-xl p-3.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 border border-transparent focus:bg-white dark:focus:bg-slate-950 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 focus:outline-none resize-none transition-all"
-              rows={3}
+              rows={showJournalBuilder ? 5 : 3}
             />
             <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-              Dica: adicione #hashtags, anexe uma foto ou crie uma enquete interativa abaixo.
+              Dica: adicione #hashtags, até 4 fotos com filtros, humor do momento ou crie um fio/diário.
             </p>
           </div>
         </div>
 
-        {image && (
-          <div className="mt-3 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 max-h-72">
-            <img src={image} alt="Prévia da imagem" referrerPolicy="no-referrer" className="w-full h-full max-h-72 object-cover" />
-            <button
-              type="button"
-              onClick={() => setImage('')}
-              className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-xs font-semibold hover:bg-slate-900"
-            >
-              <i className="fas fa-xmark mr-1"></i>Remover
-            </button>
+        {images.length > 0 && (
+          <div className="mt-3 space-y-2.5">
+            <div className={`grid gap-2 ${images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {images.map((imgUrl, idx) => (
+                <div key={`${imgUrl}-${idx}`} className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 max-h-56">
+                  <img
+                    src={imgUrl}
+                    alt={`Prévia ${idx + 1}`}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-44 object-cover ${getPhotoFilterCss(photoFilter)}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                    className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold hover:bg-slate-900"
+                  >
+                    <i className="fas fa-xmark mr-1"></i>Remover
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
+                Filtro (Instagram/Fotolog):
+              </span>
+              {PHOTO_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setPhotoFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                    photoFilter === f.id
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {showMoodPicker && (
+          <div className="mt-3 p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 animate-fade-in">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Qualificador de Humor / Ação (Plurk · Peach · LiveJournal)
+              </span>
+              {mood && (
+                <button
+                  type="button"
+                  onClick={() => setMood('')}
+                  className="text-[11px] text-rose-500 font-semibold hover:underline"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {POST_MOODS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMood(mood === m.id ? '' : m.id);
+                    setShowMoodPicker(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    mood === m.id
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {m.emoji} {m.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
         {showPhotoPicker && (
           <div className="mt-3 p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 animate-fade-in">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Adicionar foto à publicação</p>
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Adicionar até 4 fotos ({images.length}/4 selecionadas)
+              </p>
               <label className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
                 <i className="fas fa-upload mr-1"></i>Enviar do dispositivo
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleFileUpload} className="hidden" />
@@ -194,20 +323,24 @@ export const CreatePost: React.FC<CreatePostProps> = ({
             </div>
 
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {CURATED_GALLERY.map((item) => (
-                <button
-                  type="button"
-                  key={item.url}
-                  onClick={() => {
-                    setImage(item.url);
-                    setShowPhotoPicker(false);
-                  }}
-                  className="aspect-square rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition-colors"
-                  title={item.label}
-                >
-                  <img src={item.url} alt={item.label} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
-                </button>
-              ))}
+              {CURATED_GALLERY.map((item) => {
+                const selected = images.includes(item.url);
+                return (
+                  <button
+                    type="button"
+                    key={item.url}
+                    onClick={() => {
+                      appendImageSafely(item.url);
+                    }}
+                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-colors ${
+                      selected ? 'border-blue-600 ring-2 ring-blue-500/30' : 'border-slate-200 dark:border-slate-700 hover:border-blue-500'
+                    }`}
+                    title={item.label}
+                  >
+                    <img src={item.url} alt={item.label} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex gap-2">
@@ -375,18 +508,48 @@ export const CreatePost: React.FC<CreatePostProps> = ({
 
         <div className="flex flex-wrap justify-between items-center gap-2.5 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2 flex-wrap">
-            <Tooltip content="Anexar foto da galeria ou do dispositivo">
+            <Tooltip content="Anexar até 4 fotos (Carrossel + Filtros)">
               <button
                 type="button"
                 onClick={() => setShowPhotoPicker((prev) => !prev)}
                 className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl transition-colors ${
-                  showPhotoPicker || image
+                  showPhotoPicker || images.length > 0
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                <i className="fas fa-image"></i>
-                <span>Foto</span>
+                <i className="fas fa-images"></i>
+                <span>Foto{images.length > 0 ? ` (${images.length})` : ''}</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip content="Adicionar humor ou atividade (Plurk / Peach / LiveJournal)">
+              <button
+                type="button"
+                onClick={() => setShowMoodPicker((prev) => !prev)}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl transition-colors ${
+                  showMoodPicker || mood
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                <i className="far fa-face-laugh"></i>
+                <span>{mood ? POST_MOODS.find((m) => m.id === mood)?.emoji : 'Humor'}</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip content="Escrever Diário ou Artigo (Tumblr / LiveJournal / Spaces)">
+              <button
+                type="button"
+                onClick={() => setShowJournalBuilder((prev) => !prev)}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl transition-colors ${
+                  showJournalBuilder
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                <i className="fas fa-book-open"></i>
+                <span>Diário</span>
               </button>
             </Tooltip>
 

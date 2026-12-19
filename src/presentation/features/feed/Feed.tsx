@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { FriendCircle, Post, User, Story, PostVisibility, PostPoll } from '../../../domain/types';
+import type { Post, User, Story, PostVisibility, PostPoll } from '../../../domain/types';
 import { Stories } from './Stories';
-import { CreatePost } from './CreatePost';
+import { CreatePost, type CreatePostExtra } from './CreatePost';
 import { PostCard } from './PostCard';
 import { EditPostModal } from './EditPostModal';
 import { Card } from '../../../shared/components/Card';
@@ -10,6 +10,8 @@ import { SecurityFields } from '../../../shared/components/SecurityFields';
 import { getCsrfToken, sanitizeText, validateSecureForm } from '../../../infrastructure/security/security';
 import { getAvailableBoards, getPostBoard } from '../../../domain/rules/collections';
 import { canViewCirclePost } from '../../../domain/rules/socialFeatures';
+import { getDailyFortune } from '../../../domain/rules/profileInteractions';
+import { getPhotoFilterCss } from '../../../domain/rules/socialExpansion';
 import type { View } from '../../../domain/navigation';
 
 interface FeedProps {
@@ -23,7 +25,7 @@ interface FeedProps {
     visibility: PostVisibility,
     image?: string,
     poll?: PostPoll,
-    extra?: { threadParts?: string[]; circleFilter?: FriendCircle }
+    extra?: CreatePostExtra
   ) => void;
   onUpdatePost: (postId: string, updates: { content: string; visibility: PostVisibility }) => void;
   onDeletePost: (postId: string) => void;
@@ -34,12 +36,15 @@ interface FeedProps {
   onAddComment: (postId: string, text: string) => void;
   onDeleteComment: (postId: string, commentId: string) => void;
   onSharePost: (post: Post) => void;
+  onQuotePost?: (post: Post, commentary: string) => void;
+  onAddCommunityNote?: (postId: string, noteText: string) => void;
+  onVoteCommunityNote?: (postId: string, noteId: string, helpful: boolean) => void;
   onAddStory: (story: { caption: string; imageUrl?: string; bgGradient?: string }) => void;
   onReplyStory: (recipientId: string, text: string) => void;
   onSecurityAlert: (msg: string) => void;
 }
 
-type FeedFilter = 'all' | 'friends' | 'photos' | 'polls' | 'saved';
+type FeedFilter = 'all' | 'friends' | 'photos' | 'journals' | 'polls' | 'saved';
 
 export const Feed: React.FC<FeedProps> = ({
   posts,
@@ -57,17 +62,24 @@ export const Feed: React.FC<FeedProps> = ({
   onAddComment,
   onDeleteComment,
   onSharePost,
+  onQuotePost,
+  onAddCommunityNote,
+  onVoteCommunityNote,
   onAddStory,
   onReplyStory,
   onSecurityAlert,
 }) => {
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [filter, setFilter] = useState<FeedFilter>('all');
+  const [photoMosaic, setPhotoMosaic] = useState(false);
+  const [fortuneOffset, setFortuneOffset] = useState(0);
+  const [showFortune, setShowFortune] = useState(true);
   const [selectedBoard, setSelectedBoard] = useState<string>('Todas');
   const [customBoards, setCustomBoards] = useState<string[]>([]);
   const [newBoardName, setNewBoardName] = useState('');
   const [boardHoneypot, setBoardHoneypot] = useState('');
   const csrfToken = getCsrfToken();
+  const fortune = getDailyFortune(currentUser.id, undefined, fortuneOffset);
 
   const availableBoards = Array.from(
     new Set([...getAvailableBoards(posts, currentUser.id), ...customBoards])
@@ -86,7 +98,8 @@ export const Feed: React.FC<FeedProps> = ({
     if (!canViewCirclePost(post, author, currentUser.id)) return false;
 
     if (filter === 'friends') return currentUser.friends.includes(post.authorId);
-    if (filter === 'photos') return Boolean(post.image || post.sharedFrom?.originalImage);
+    if (filter === 'photos') return Boolean(post.image || (post.images && post.images.length > 0) || post.sharedFrom?.originalImage);
+    if (filter === 'journals') return post.postKind === 'journal' || Boolean(post.articleTitle);
     if (filter === 'polls') return Boolean(post.poll);
     if (filter === 'saved') {
       if (!post.savedBy?.includes(currentUser.id)) return false;
@@ -122,6 +135,7 @@ export const Feed: React.FC<FeedProps> = ({
     { id: 'all', label: 'Todos', icon: 'fas fa-layer-group' },
     { id: 'friends', label: 'Amigos', icon: 'fas fa-user-group' },
     { id: 'photos', label: 'Fotos', icon: 'fas fa-image' },
+    { id: 'journals', label: 'Diários', icon: 'fas fa-book-open' },
     { id: 'polls', label: 'Enquetes', icon: 'fas fa-square-poll-horizontal' },
     { id: 'saved', label: 'Salvos', icon: 'fas fa-bookmark' },
   ];
@@ -150,6 +164,45 @@ export const Feed: React.FC<FeedProps> = ({
         onSecurityAlert={onSecurityAlert}
       />
 
+      {showFortune && (
+        <Card className="p-3.5 bg-gradient-to-r from-amber-50/90 via-white to-sky-50/80 dark:from-amber-950/30 dark:via-slate-900 dark:to-sky-950/30 border border-amber-200/80 dark:border-amber-800/50">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <i className="fas fa-clover text-sm"></i>
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-display font-bold text-slate-900 dark:text-slate-100">
+                  Sorte do Dia (Orkut) · {fortune.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  "{fortune.message}" · Cor: <strong>{fortune.luckyColor}</strong> · Nº <strong className="font-mono">{fortune.luckyNumber}</strong>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setFortuneOffset((prev) => prev + 1)}
+                aria-label="Nova inspiração da sorte"
+                title="Nova inspiração"
+                className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 text-slate-500 hover:text-amber-600 flex items-center justify-center text-xs"
+              >
+                <i className="fas fa-rotate"></i>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFortune(false)}
+                aria-label="Ocultar sorte do dia"
+                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 flex items-center justify-center text-xs"
+              >
+                <i className="fas fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
+
       <CreatePost currentUser={currentUser} onAddPost={onAddPost} onSecurityAlert={onSecurityAlert} />
 
       <div className="flex items-center justify-between gap-3">
@@ -170,10 +223,58 @@ export const Feed: React.FC<FeedProps> = ({
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-400 font-mono tabular-nums hidden sm:inline shrink-0">
-          {visiblePosts.length} {visiblePosts.length === 1 ? 'post' : 'posts'}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {filter === 'photos' && (
+            <button
+              type="button"
+              onClick={() => setPhotoMosaic((prev) => !prev)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                photoMosaic
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <i className={`fas ${photoMosaic ? 'fa-list' : 'fa-border-all'} mr-1`}></i>
+              <span>{photoMosaic ? 'Lista' : 'Mosaico Fotolog'}</span>
+            </button>
+          )}
+          <span className="text-xs text-slate-400 font-mono tabular-nums hidden sm:inline shrink-0">
+            {visiblePosts.length} {visiblePosts.length === 1 ? 'post' : 'posts'}
+          </span>
+        </div>
       </div>
+
+      {filter === 'photos' && photoMosaic && visiblePosts.length > 0 && (
+        <Card className="p-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {visiblePosts.map((post) => {
+              const photoUrl = post.images?.[0] || post.image || post.sharedFrom?.originalImage;
+              const pAuthor = users.find((u) => u.id === post.authorId);
+              if (!photoUrl) return null;
+              return (
+                <button
+                  key={`mosaic-${post.id}`}
+                  type="button"
+                  onClick={() => pAuthor && onNavigate({ type: 'profile', userId: pAuthor.id })}
+                  className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 text-left"
+                >
+                  <img
+                    src={photoUrl}
+                    alt={post.content}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${getPhotoFilterCss(post.photoFilter)}`}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-85" />
+                  <div className="absolute bottom-2 left-2.5 right-2.5 text-white">
+                    <p className="text-[11px] font-bold truncate">{pAuthor?.name || 'Membro'}</p>
+                    <p className="text-[10px] text-white/80 line-clamp-1">{post.content}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {filter === 'saved' && (
         <Card className="p-4 space-y-3">
@@ -277,6 +378,9 @@ export const Feed: React.FC<FeedProps> = ({
                 onAddComment={onAddComment}
                 onDeleteComment={onDeleteComment}
                 onShare={() => onSharePost(post)}
+                onQuotePost={onQuotePost}
+                onAddCommunityNote={onAddCommunityNote}
+                onVoteCommunityNote={onVoteCommunityNote}
                 onSecurityAlert={onSecurityAlert}
               />
             </div>

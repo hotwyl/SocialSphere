@@ -25,9 +25,16 @@ import type {
   FriendCircle,
   ForumThread,
   UserInvite,
+  GameId,
+  GameScoreEntry,
+  GameChallenge,
+  CommunityEvent,
+  LocalWhisper,
+  Message,
 } from '../domain/types';
 import { UserStatus } from '../domain/types';
 import type { View } from '../domain/navigation';
+import type { CreatePostExtra } from './features/feed/CreatePost';
 import { ReactionsContext } from './features/feed/ReactionsContext';
 import { applyReaction, getUserReaction } from '../domain/rules/reactions';
 import {
@@ -45,7 +52,35 @@ import {
   toggleJobApplication,
 } from '../domain/rules/collections';
 import { acceptUserInvite, createUserInvite } from '../domain/rules/invites';
+import {
+  acceptGameChallenge,
+  createGameChallenge,
+  declineGameChallenge,
+  getGameById,
+  recordGameScore,
+  resolveGameChallenge,
+} from '../domain/rules/games';
 import { assignFriendCircle, claimFounderBadge, INITIAL_FOUNDER_SLOTS } from '../domain/rules/socialFeatures';
+import {
+  addUserSkill,
+  removeUserSkill,
+  sendProfileLuv,
+  toggleProfileFan,
+  toggleSkillEndorsement,
+} from '../domain/rules/profileInteractions';
+import {
+  addCommunityChatMessage,
+  addCommunityNote,
+  createGroupConversation,
+  createLocalWhisper,
+  replyLocalWhisper,
+  toggleChatMessageReaction,
+  toggleCommunityVoiceLounge,
+  toggleEventRsvp,
+  voteChatMessagePoll,
+  voteCommunityNote,
+  voteLocalWhisper,
+} from '../domain/rules/socialExpansion';
 import { placeAuctionBid } from '../domain/rules/marketplace';
 import { collectProfileBadge, getBadgeById, toggleEquipProfileBadge } from '../domain/rules/badges';
 import {
@@ -79,6 +114,8 @@ const VideosPage = lazy(() => import('./features/videos/VideosPage').then((m) =>
 const ForumPage = lazy(() => import('./features/forum/ForumPage').then((m) => ({ default: m.ForumPage })));
 const JobsPage = lazy(() => import('./features/jobs/JobsPage').then((m) => ({ default: m.JobsPage })));
 const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
+const GamesPage = lazy(() => import('./features/games/GamesPage').then((m) => ({ default: m.GamesPage })));
+const EventsAndLocalPage = lazy(() => import('./features/events/EventsAndLocalPage').then((m) => ({ default: m.EventsAndLocalPage })));
 import { clearReloadResubmissionState } from '../application/hooks/requestGuard';
 import { AbilityProvider } from '@casl/react';
 import { defineAbilitiesFor } from '../domain/rules/abilities';
@@ -106,6 +143,10 @@ import {
   JOB_OPPORTUNITIES,
   FORUM_THREADS,
   INITIAL_INVITES,
+  GAME_SCORES,
+  GAME_CHALLENGES,
+  COMMUNITY_EVENTS,
+  LOCAL_WHISPERS,
   CURRENT_USER_ID,
 } from '../infrastructure/data/seed';
 
@@ -137,6 +178,10 @@ interface PersistedState {
   founderSlots: number;
   notifications: NotificationItem[];
   invites?: UserInvite[];
+  gameScores?: GameScoreEntry[];
+  gameChallenges?: GameChallenge[];
+  events?: CommunityEvent[];
+  whispers?: LocalWhisper[];
 }
 
 function getInitialTheme(): 'light' | 'dark' {
@@ -165,12 +210,22 @@ function getInitialState(): PersistedState {
                   extendedBio: u.extendedBio ?? seed.extendedBio,
                   externalLinks: u.externalLinks ?? seed.externalLinks,
                   contactPhone: u.contactPhone ?? seed.contactPhone,
+                  skills: u.skills ?? seed.skills,
+                  interests: u.interests ?? seed.interests,
+                  fans: u.fans ?? seed.fans,
+                  luvsCount: u.luvsCount ?? seed.luvsCount,
+                  luvsBy: u.luvsBy ?? seed.luvsBy,
                 }
               : u;
           }),
           posts: parsed.posts ?? POSTS,
           stories: parsed.stories ?? STORIES,
-          conversations: parsed.conversations ?? CONVERSATIONS,
+          conversations: parsed.conversations?.some((c) => c.isGroup)
+            ? parsed.conversations
+            : [
+                ...(parsed.conversations ?? CONVERSATIONS.filter((c) => !c.isGroup)),
+                ...CONVERSATIONS.filter((c) => c.isGroup),
+              ],
           scraps: parsed.scraps ?? SCRAPS,
           testimonials: parsed.testimonials ?? TESTIMONIALS,
           profileQuestions: parsed.profileQuestions ?? PROFILE_QUESTIONS,
@@ -181,7 +236,16 @@ function getInitialState(): PersistedState {
           profileVisitors: parsed.profileVisitors ?? {
             'user-1': ['user-2', 'user-4', 'user-3', 'user-5', 'user-6'],
           },
-          communities: parsed.communities ?? COMMUNITIES,
+          communities: (parsed.communities ?? COMMUNITIES).map((c) => {
+            const seed = COMMUNITIES.find((s) => s.id === c.id);
+            return seed
+              ? {
+                  ...c,
+                  communityChat: c.communityChat ?? seed.communityChat,
+                  voiceParticipantIds: c.voiceParticipantIds ?? seed.voiceParticipantIds,
+                }
+              : c;
+          }),
           marketplaceItems: parsed.marketplaceItems?.some((i) => i.listingType)
             ? parsed.marketplaceItems
             : [
@@ -220,6 +284,10 @@ function getInitialState(): PersistedState {
             typeof parsed.founderSlots === 'number' ? parsed.founderSlots : INITIAL_FOUNDER_SLOTS,
           notifications: parsed.notifications ?? INITIAL_NOTIFICATIONS,
           invites: parsed.invites ?? INITIAL_INVITES,
+          gameScores: parsed.gameScores ?? GAME_SCORES,
+          gameChallenges: parsed.gameChallenges ?? GAME_CHALLENGES,
+          events: parsed.events ?? COMMUNITY_EVENTS,
+          whispers: parsed.whispers ?? LOCAL_WHISPERS,
         };
       }
     }
@@ -254,6 +322,10 @@ function getInitialState(): PersistedState {
     founderSlots: INITIAL_FOUNDER_SLOTS,
     notifications: INITIAL_NOTIFICATIONS,
     invites: INITIAL_INVITES,
+    gameScores: GAME_SCORES,
+    gameChallenges: GAME_CHALLENGES,
+    events: COMMUNITY_EVENTS,
+    whispers: LOCAL_WHISPERS,
   };
 }
 
@@ -303,6 +375,12 @@ const App: React.FC = () => {
   const [founderSlots, setFounderSlots] = useState<number>(initial.founderSlots);
   const [notifications, setNotifications] = useState<NotificationItem[]>(initial.notifications);
   const [invites, setInvites] = useState<UserInvite[]>(initial.invites ?? INITIAL_INVITES);
+  const [gameScores, setGameScores] = useState<GameScoreEntry[]>(initial.gameScores ?? GAME_SCORES);
+  const [gameChallenges, setGameChallenges] = useState<GameChallenge[]>(
+    initial.gameChallenges ?? GAME_CHALLENGES
+  );
+  const [events, setEvents] = useState<CommunityEvent[]>(initial.events ?? COMMUNITY_EVENTS);
+  const [whispers, setWhispers] = useState<LocalWhisper[]>(initial.whispers ?? LOCAL_WHISPERS);
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
   const [loadingState, setLoadingState] = useState<{ active: boolean; message: string }>({
     active: false,
@@ -389,6 +467,10 @@ const App: React.FC = () => {
         founderSlots,
         notifications,
         invites,
+        gameScores,
+        gameChallenges,
+        events,
+        whispers,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -417,6 +499,10 @@ const App: React.FC = () => {
     founderSlots,
     notifications,
     invites,
+    gameScores,
+    gameChallenges,
+    events,
+    whispers,
   ]);
 
   const currentUser = users.find((u) => u.id === CURRENT_USER_ID) || users[0];
@@ -480,7 +566,15 @@ const App: React.FC = () => {
       case 'analytics':
         return [home, { label: 'Analytics & Em Alta' }];
       case 'videos':
-        return [home, { label: 'Vídeos' }];
+        return [home, { label: 'Vídeos & Lives' }];
+      case 'events':
+        return [home, { label: 'Eventos & Mural Local' }];
+      case 'games': {
+        const game = view.gameId ? getGameById(view.gameId) : undefined;
+        return game
+          ? [home, { label: 'Arena de Jogos', view: { type: 'games' } }, { label: game.title }]
+          : [home, { label: 'Arena de Jogos' }];
+      }
       case 'settings':
         return [home, { label: 'Configurações e Privacidade' }];
       case 'hashtag':
@@ -576,7 +670,7 @@ const App: React.FC = () => {
     visibility: PostVisibility,
     image?: string,
     poll?: PostPoll,
-    extra?: { threadParts?: string[]; circleFilter?: FriendCircle }
+    extra?: CreatePostExtra
   ) => {
     runWithLoading(poll ? 'Publicando enquete no feed...' : 'Publicando no feed...', () => {
       const newPost: Post = {
@@ -584,6 +678,11 @@ const App: React.FC = () => {
         authorId: currentUser.id,
         content,
         image,
+        images: extra?.images,
+        photoFilter: extra?.photoFilter,
+        mood: extra?.mood,
+        postKind: extra?.postKind,
+        articleTitle: extra?.articleTitle,
         poll,
         threadParts: extra?.threadParts,
         circleFilter: extra?.circleFilter,
@@ -597,12 +696,45 @@ const App: React.FC = () => {
       showToast(
         poll
           ? 'Enquete publicada no feed!'
+          : extra?.postKind === 'journal'
+          ? 'Diário publicado no feed!'
           : extra?.threadParts?.length
           ? 'Fio publicado no feed!'
           : 'Publicação enviada para o feed!',
         'success'
       );
     });
+  };
+
+  const handleQuotePost = (post: Post, commentary: string) => {
+    runWithLoading('Citando publicação...', () => {
+      const quotedPost: Post = {
+        id: `post-${Date.now()}`,
+        authorId: currentUser.id,
+        content: commentary,
+        visibility: 'Public',
+        timestamp: 'Agora mesmo',
+        likes: [],
+        comments: [],
+        sharedFrom: {
+          originalPostId: post.sharedFrom?.originalPostId || post.id,
+          originalAuthorId: post.sharedFrom?.originalAuthorId || post.authorId,
+          originalContent: post.sharedFrom?.originalContent || post.content,
+          originalImage: post.sharedFrom?.originalImage || post.images?.[0] || post.image,
+        },
+      };
+      setPosts((prev) => [quotedPost, ...prev]);
+      showToast('Publicação citada / reblogada no feed!', 'success');
+    }, 300);
+  };
+
+  const handleAddCommunityNote = (postId: string, noteText: string) => {
+    setPosts((prev) => addCommunityNote(prev, postId, currentUser.id, noteText));
+    showToast('Nota da Comunidade adicionada!', 'success');
+  };
+
+  const handleVoteCommunityNote = (postId: string, noteId: string, helpful: boolean) => {
+    setPosts((prev) => voteCommunityNote(prev, postId, noteId, currentUser.id, helpful));
   };
 
   const handleUpdatePost = (postId: string, updates: { content: string; visibility: PostVisibility }) => {
@@ -736,7 +868,7 @@ const App: React.FC = () => {
   const ensureConversationWithUser = useCallback(
     (otherUserId: string): string => {
       const existing = conversations.find(
-        (c) => c.participantIds.includes(currentUser.id) && c.participantIds.includes(otherUserId)
+        (c) => !c.isGroup && c.participantIds.includes(currentUser.id) && c.participantIds.includes(otherUserId)
       );
       if (existing) return existing.id;
 
@@ -757,14 +889,16 @@ const App: React.FC = () => {
     text: string,
     isNudge = false,
     extra?: {
-      replyTo?: Conversation['messages'][number]['replyTo'];
+      replyTo?: Message['replyTo'];
       expiresAt?: number;
       sticker?: string;
-      callSummary?: Conversation['messages'][number]['callSummary'];
-      payment?: Conversation['messages'][number]['payment'];
+      callSummary?: Message['callSummary'];
+      payment?: Message['payment'];
+      audioNote?: Message['audioNote'];
+      poll?: Message['poll'];
     }
   ) => {
-    const newMsg = {
+    const newMsg: Message = {
       id: `msg-${Date.now()}`,
       senderId: currentUser.id,
       text,
@@ -775,12 +909,46 @@ const App: React.FC = () => {
       sticker: extra?.sticker,
       callSummary: extra?.callSummary,
       payment: extra?.payment,
+      audioNote: extra?.audioNote,
+      poll: extra?.poll,
+      readBy: [currentUser.id],
     };
     setConversations((prev) =>
       prev.map((c) =>
         c.id === conversationId ? { ...c, messages: [...c.messages, newMsg], unreadCount: 0 } : c
       )
     );
+  };
+
+  const handleCreateGroup = (groupName: string, memberIds: string[]): string | null => {
+    const created = createGroupConversation({
+      groupName,
+      creatorId: currentUser.id,
+      memberIds,
+    });
+    if (!created) return null;
+    setConversations((prev) => [created, ...prev]);
+    showToast(`Grupo "${created.groupName}" criado!`, 'success');
+    return created.id;
+  };
+
+  const handleReactChatMessage = (conversationId: string, messageId: string, emoji: string) => {
+    setConversations((prev) =>
+      toggleChatMessageReaction(prev, conversationId, messageId, currentUser.id, emoji)
+    );
+  };
+
+  const handleVoteChatPoll = (conversationId: string, messageId: string, optionId: string) => {
+    setConversations((prev) =>
+      voteChatMessagePoll(prev, conversationId, messageId, optionId, currentUser.id)
+    );
+  };
+
+  const handlePinChatMessage = (conversationId: string, messageId: string | undefined) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conversationId ? { ...c, pinnedMessageId: messageId } : c))
+    );
+    showToast(messageId ? 'Mensagem fixada no topo do chat.' : 'Mensagem desafixada.', 'info');
   };
 
   const handleStartChatAndOpen = (userId: string) => {
@@ -897,6 +1065,51 @@ const App: React.FC = () => {
     showToast(
       circle ? `Contato movido para o círculo "${circle}".` : 'Contato removido dos círculos.',
       'info'
+    );
+  };
+
+  // Orkut Fans, Bebo Luvs & LinkedIn Skill Endorsements
+  const handleToggleFan = (targetUserId: string) => {
+    const res = toggleProfileFan(users, targetUserId, currentUser.id);
+    setUsers(res.users);
+    showToast(
+      res.isNowFan ? 'Você agora é fã deste perfil!' : 'Você deixou de ser fã deste perfil.',
+      res.isNowFan ? 'success' : 'info'
+    );
+  };
+
+  const handleSendLuv = (targetUserId: string) => {
+    const res = sendProfileLuv(users, targetUserId, currentUser.id);
+    if (!res.sentNow) {
+      showToast('Você já enviou um Luv para este perfil.', 'info');
+      return;
+    }
+    setUsers(res.users);
+    showToast('Luv ♥ enviado com carinho!', 'success');
+  };
+
+  const handleAddSkill = (skillName: string) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === currentUser.id ? addUserSkill(u, skillName) : u))
+    );
+    showToast(`Competência "${skillName}" adicionada ao perfil.`, 'success');
+  };
+
+  const handleRemoveSkill = (skillName: string) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === currentUser.id ? removeUserSkill(u, skillName) : u))
+    );
+    showToast(`Competência "${skillName}" removida.`, 'info');
+  };
+
+  const handleEndorseSkill = (targetUserId: string, skillName: string) => {
+    const res = toggleSkillEndorsement(users, targetUserId, skillName, currentUser.id);
+    setUsers(res.users);
+    showToast(
+      res.endorsedNow
+        ? `Você recomendou a competência "${skillName}"!`
+        : `Recomendação em "${skillName}" removida.`,
+      res.endorsedNow ? 'success' : 'info'
     );
   };
 
@@ -1199,6 +1412,56 @@ const App: React.FC = () => {
     );
   };
 
+  const handleSendCommunityChat = (communityId: string, text: string) => {
+    setCommunities((prev) => addCommunityChatMessage(prev, communityId, currentUser.id, text));
+  };
+
+  const handleToggleVoiceLounge = (communityId: string) => {
+    const target = communities.find((c) => c.id === communityId);
+    const wasIn = target?.voiceParticipantIds?.includes(currentUser.id) ?? false;
+    setCommunities((prev) => toggleCommunityVoiceLounge(prev, communityId, currentUser.id));
+    showToast(
+      wasIn ? 'Você saiu da Sala de Voz.' : `Conectado à Sala de Voz de "${target?.name || 'Comunidade'}"!`,
+      wasIn ? 'info' : 'success'
+    );
+  };
+
+  // Eventos & Mural Local Anônimo (Facebook / Classmates / Yik Yak)
+  const handleToggleEventRsvp = (eventId: string, choice: 'going' | 'interested') => {
+    setEvents((prev) => toggleEventRsvp(prev, eventId, currentUser.id, choice));
+    showToast(choice === 'going' ? 'Presença atualizada no evento!' : 'Interesse atualizado no evento!', 'success');
+  };
+
+  const handleCreateEvent = (
+    data: Omit<CommunityEvent, 'id' | 'organizerId' | 'goingIds' | 'interestedIds' | 'timestamp'>
+  ) => {
+    runWithLoading('Publicando evento comunitário...', () => {
+      const created: CommunityEvent = {
+        ...data,
+        id: `ev-${Date.now()}`,
+        organizerId: currentUser.id,
+        goingIds: [currentUser.id],
+        interestedIds: [],
+        timestamp: 'Agora mesmo',
+      };
+      setEvents((prev) => [created, ...prev]);
+      showToast(`Evento "${created.title}" publicado!`, 'success');
+    }, 340);
+  };
+
+  const handleCreateWhisper = (data: { city: string; text: string; topicTag?: string }) => {
+    setWhispers((prev) => createLocalWhisper(prev, data));
+    showToast('Sussurro publicado anonimamente no Mural Local!', 'success');
+  };
+
+  const handleVoteWhisper = (whisperId: string, direction: 1 | -1) => {
+    setWhispers((prev) => voteLocalWhisper(prev, whisperId, currentUser.id, direction));
+  };
+
+  const handleReplyWhisper = (whisperId: string, text: string) => {
+    setWhispers((prev) => replyLocalWhisper(prev, whisperId, text));
+  };
+
   // Marketplace
   const handleAddMarketplaceItem = (
     item: Omit<MarketplaceItem, 'id' | 'sellerId' | 'timestamp' | 'savedBy'>
@@ -1358,6 +1621,9 @@ const App: React.FC = () => {
     thumbnail: string;
     format: 'landscape' | 'short';
     musicTrack?: string;
+    duetFromVideoId?: string;
+    duetFromTitle?: string;
+    loopSixSeconds?: boolean;
   }) => {
     runWithLoading('Publicando vídeo na comunidade...', () => {
       const newVideo: VideoPost = {
@@ -1374,6 +1640,9 @@ const App: React.FC = () => {
         comments: [],
         format: data.format,
         musicTrack: data.musicTrack,
+        duetFromVideoId: data.duetFromVideoId,
+        duetFromTitle: data.duetFromTitle,
+        loopSixSeconds: data.loopSixSeconds,
       };
       setVideos((prev) => [newVideo, ...prev]);
       showToast(
@@ -1381,6 +1650,94 @@ const App: React.FC = () => {
         'success'
       );
     }, 380);
+  };
+
+  // Arena de Jogos & Desafios Online
+  const handleRecordGameScore = useCallback(
+    (params: {
+      gameId: GameId;
+      score: number;
+      won?: boolean;
+      challengeId?: string;
+      opponentSimulatedScore?: number;
+    }) => {
+      setGameScores((prev) =>
+        recordGameScore(prev, {
+          gameId: params.gameId,
+          userId: currentUser.id,
+          score: params.score,
+          won: params.won,
+        })
+      );
+
+      // Desbloqueia selo colecionável da Arena na primeira pontuação
+      if (!(currentUser.unlockedBadges || []).includes('badge-arena-champion')) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === currentUser.id ? collectProfileBadge(u, 'badge-arena-champion') : u
+          )
+        );
+      }
+
+      if (params.challengeId) {
+        setGameChallenges((prev) => {
+          const resolved = resolveGameChallenge(prev, {
+            challengeId: params.challengeId!,
+            playerId: currentUser.id,
+            playerScore: params.score,
+            opponentSimulatedScore: params.opponentSimulatedScore,
+          });
+          if (resolved.completed) {
+            const wonChallenge = resolved.completed.winnerId === currentUser.id;
+            showToast(
+              wonChallenge
+                ? 'Vitória no desafio online! Seu placar superou o adversário.'
+                : 'Desafio concluído e placar registrado no ranking!',
+              wonChallenge ? 'success' : 'info'
+            );
+          }
+          return resolved.next;
+        });
+      } else {
+        showToast(`Pontuação de ${params.score} pts salva no Ranking da Arena!`, 'success');
+      }
+    },
+    [currentUser.id, currentUser.unlockedBadges, showToast]
+  );
+
+  const handleCreateGameChallenge = (data: {
+    gameId: GameId;
+    opponentId: string;
+    stakeLabel: string;
+    message: string;
+  }) => {
+    const res = createGameChallenge(gameChallenges, {
+      gameId: data.gameId,
+      challengerId: currentUser.id,
+      opponentId: data.opponentId,
+      stakeLabel: data.stakeLabel,
+      message: data.message,
+    });
+    if (!res.created) {
+      showToast(res.error || 'Não foi possível criar o desafio.', 'warning');
+      return;
+    }
+    setGameChallenges(res.next);
+    const opponent = users.find((u) => u.id === data.opponentId);
+    showToast(
+      `Desafio enviado para ${opponent?.name || 'oponente'}! Você pode disputar agora ou aguardar.`,
+      'success'
+    );
+  };
+
+  const handleAcceptGameChallenge = (challengeId: string) => {
+    setGameChallenges((prev) => acceptGameChallenge(prev, challengeId));
+    showToast('Desafio aceito! Boa partida!', 'info');
+  };
+
+  const handleDeclineGameChallenge = (challengeId: string) => {
+    setGameChallenges((prev) => declineGameChallenge(prev, challengeId));
+    showToast('Desafio recusado.', 'info');
   };
 
   // Notifications
@@ -1469,6 +1826,10 @@ const App: React.FC = () => {
       setFounderSlots(INITIAL_FOUNDER_SLOTS);
       setNotifications(INITIAL_NOTIFICATIONS);
       setInvites(INITIAL_INVITES);
+      setGameScores(GAME_SCORES);
+      setGameChallenges(GAME_CHALLENGES);
+      setEvents(COMMUNITY_EVENTS);
+      setWhispers(LOCAL_WHISPERS);
       navigate('/feed');
       showToast('Dados iniciais restaurados com sucesso.', 'info');
     }, 550);
@@ -1505,6 +1866,9 @@ const App: React.FC = () => {
 
   const unreadMessagesCount = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
   const pendingRequestsCount = friendRequests.filter((r) => r.toUserId === currentUser.id).length;
+  const pendingGameChallengesCount = gameChallenges.filter(
+    (c) => c.opponentId === currentUser.id && c.status === 'pending'
+  ).length;
   const userCommunitiesCount = communities.filter((c) => c.memberIds.includes(currentUser.id)).length;
 
   const renderContent = () => {
@@ -1526,6 +1890,9 @@ const App: React.FC = () => {
             onAddComment={handleAddComment}
             onDeleteComment={handleDeleteComment}
             onSharePost={handleSharePost}
+            onQuotePost={handleQuotePost}
+            onAddCommunityNote={handleAddCommunityNote}
+            onVoteCommunityNote={handleVoteCommunityNote}
             onAddStory={handleAddStory}
             onReplyStory={handleReplyStory}
             onSecurityAlert={handleSecurityAlert}
@@ -1560,6 +1927,7 @@ const App: React.FC = () => {
             user={profileUser}
             currentUser={currentUser}
             users={users}
+            communities={communities}
             posts={profilePosts}
             scraps={profileScraps}
             testimonials={profileTestimonials}
@@ -1572,6 +1940,11 @@ const App: React.FC = () => {
             onUpdateUser={handleUpdateUser}
             onToggleFriend={handleToggleFriend}
             onStartChat={handleStartChatAndOpen}
+            onToggleFan={handleToggleFan}
+            onSendLuv={handleSendLuv}
+            onAddSkill={handleAddSkill}
+            onRemoveSkill={handleRemoveSkill}
+            onEndorseSkill={handleEndorseSkill}
             onVoteRating={handleVoteRating}
             onAddPost={handleAddPost}
             onUpdatePost={handleUpdatePost}
@@ -1582,6 +1955,9 @@ const App: React.FC = () => {
             onAddComment={handleAddComment}
             onDeleteComment={handleDeleteComment}
             onSharePost={handleSharePost}
+            onQuotePost={handleQuotePost}
+            onAddCommunityNote={handleAddCommunityNote}
+            onVoteCommunityNote={handleVoteCommunityNote}
             onAddScrap={handleAddScrap}
             onDeleteScrap={handleDeleteScrap}
             onAddTestimonial={handleAddTestimonial}
@@ -1610,6 +1986,10 @@ const App: React.FC = () => {
             initialConversationId={view.conversationId}
             onSendMessage={handleSendMessage}
             onStartChatWithUser={ensureConversationWithUser}
+            onCreateGroup={handleCreateGroup}
+            onReactMessage={handleReactChatMessage}
+            onVoteChatPoll={handleVoteChatPoll}
+            onPinMessage={handlePinChatMessage}
             onMarkConversationRead={handleMarkConversationRead}
             onNavigate={handleNavigate}
             onSecurityAlert={handleSecurityAlert}
@@ -1701,6 +2081,8 @@ const App: React.FC = () => {
             onVoteTopic={handleVoteTopic}
             onVoteReply={handleVoteReply}
             onToggleCommunityLive={handleToggleCommunityLive}
+            onSendCommunityChat={handleSendCommunityChat}
+            onToggleVoiceLounge={handleToggleVoiceLounge}
             onNavigate={handleNavigate}
             onSecurityAlert={handleSecurityAlert}
           />
@@ -1724,6 +2106,7 @@ const App: React.FC = () => {
         return (
           <FriendsPage
             users={users}
+            communities={communities}
             currentUser={currentUser}
             friendRequests={friendRequests}
             jobOpportunities={jobOpportunities}
@@ -1792,11 +2175,46 @@ const App: React.FC = () => {
           <VideosPage
             videos={videos}
             users={users}
+            communities={communities}
             currentUser={currentUser}
             onToggleLikeVideo={handleToggleLikeVideo}
             onAddVideoComment={handleAddVideoComment}
             onIncrementView={handleIncrementVideoView}
             onAddVideo={handleAddVideo}
+            onNotifyToast={showToast}
+            onNavigate={handleNavigate}
+            onSecurityAlert={handleSecurityAlert}
+          />
+        );
+      case 'events':
+        return (
+          <EventsAndLocalPage
+            events={events}
+            whispers={whispers}
+            users={users}
+            currentUser={currentUser}
+            onToggleRsvp={handleToggleEventRsvp}
+            onCreateEvent={handleCreateEvent}
+            onCreateWhisper={handleCreateWhisper}
+            onVoteWhisper={handleVoteWhisper}
+            onReplyWhisper={handleReplyWhisper}
+            onNavigate={handleNavigate}
+            onSecurityAlert={handleSecurityAlert}
+          />
+        );
+      case 'games':
+        return (
+          <GamesPage
+            initialGameId={view.gameId}
+            users={users}
+            currentUser={currentUser}
+            gameScores={gameScores}
+            gameChallenges={gameChallenges}
+            onRecordScore={handleRecordGameScore}
+            onCreateChallenge={handleCreateGameChallenge}
+            onAcceptChallenge={handleAcceptGameChallenge}
+            onDeclineChallenge={handleDeclineGameChallenge}
+            onShareScorePost={(content) => handleAddPost(content, 'Public')}
             onNavigate={handleNavigate}
             onSecurityAlert={handleSecurityAlert}
           />
@@ -1846,6 +2264,7 @@ const App: React.FC = () => {
         notifications={notifications}
         unreadMessagesCount={unreadMessagesCount}
         pendingRequestsCount={pendingRequestsCount}
+        pendingGameChallengesCount={pendingGameChallengesCount}
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onNavigate={handleNavigate}
@@ -1865,8 +2284,10 @@ const App: React.FC = () => {
             currentView={view}
             posts={posts}
             pendingRequestsCount={pendingRequestsCount}
+            pendingGameChallengesCount={pendingGameChallengesCount}
             communitiesCount={userCommunitiesCount}
             jobsCount={jobOpportunities.length}
+            eventsCount={events.length}
             onNavigate={handleNavigate}
           />
         </div>
@@ -1924,6 +2345,7 @@ const App: React.FC = () => {
         currentView={view}
         unreadMessagesCount={unreadMessagesCount}
         pendingRequestsCount={pendingRequestsCount}
+        pendingGameChallengesCount={pendingGameChallengesCount}
         onNavigate={handleNavigate}
       />
 

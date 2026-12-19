@@ -10,8 +10,10 @@ interface LeftSidebarProps {
   currentView: View;
   posts: Post[];
   pendingRequestsCount: number;
+  pendingGameChallengesCount?: number;
   communitiesCount: number;
   jobsCount?: number;
+  eventsCount?: number;
   onNavigate: (view: View) => void;
 }
 
@@ -22,8 +24,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   currentView,
   posts,
   pendingRequestsCount,
+  pendingGameChallengesCount = 0,
   communitiesCount,
   jobsCount,
+  eventsCount,
   onNavigate,
 }) => {
   const trendingTags = useMemo(() => {
@@ -73,7 +77,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       onClick: () => onNavigate({ type: 'jobs' }),
     },
     { id: 'analytics', icon: 'fas fa-chart-line', label: 'Analytics & Em Alta', onClick: () => onNavigate({ type: 'analytics' }) },
-    { id: 'videos', icon: 'fas fa-circle-play', label: 'Vídeos', onClick: () => onNavigate({ type: 'videos' }) },
+    {
+      id: 'games',
+      icon: 'fas fa-gamepad',
+      label: 'Jogos & Desafios',
+      meta: pendingGameChallengesCount > 0 ? `${pendingGameChallengesCount} desafio${pendingGameChallengesCount > 1 ? 's' : ''}` : '6 jogos',
+      onClick: () => onNavigate({ type: 'games' }),
+    },
+    {
+      id: 'events',
+      icon: 'fas fa-calendar-days',
+      label: 'Eventos & Local',
+      meta: typeof eventsCount === 'number' && eventsCount > 0 ? `${eventsCount}` : undefined,
+      onClick: () => onNavigate({ type: 'events' }),
+    },
+    { id: 'videos', icon: 'fas fa-circle-play', label: 'Vídeos & Lives', onClick: () => onNavigate({ type: 'videos' }) },
     { id: 'settings', icon: 'fas fa-gear', label: 'Configurações', onClick: () => onNavigate({ type: 'settings' }) },
   ];
 

@@ -16,6 +16,7 @@ Plataforma social moderna **100% em português (pt-BR)** estruturada com **Domai
 - **Empregos & Projetos Freelance**: publicação de vagas CLT/PJ e demandas freelance (React Hook Form + Zod + IMask), alternância **Cartões / Tabela Comparativa** (`TanStack Table`), envio/edição de **Propostas** e **Sistema de Indicação de Profissionais**.
 - **Analytics & Em Alta (Os Tops)**: métricas consolidadas em tempo real com cache (`TanStack Query`), painel pessoal de alcance, gráficos interativos (**ApexCharts + ECharts**), busca difusa (`Fuse.js`) e rankings para **Posts**, **Vídeos**, **Criadores**, **Comunidades**, **Fórum** e **Vagas**.
 - **Comunidades, Fórum & Vídeos**: grupos com **Canais de Transmissão**, status **AO VIVO**, **Fórum Aberto** com editor rico **TipTap**, votação estilo Reddit e marcação de **Melhor Resposta**, além de catálogo **Vídeos & Shorts (9:16)**.
+- **Arena de Jogos & Desafios Online**: 6 jogos jogáveis divididos entre **Plataforma com Ranking** (*Salto Aurora* e *Torre Celeste* em HTML5 Canvas), **Duelos Online 1v1** (*Liga 4 Online* e *Perguntados Arena*) e **Sucessos de Outras Redes Sociais** (*2048 Social* e *Palavras em Rede / Termo*), com Pódio Geral, ranking por jogo, desafios com usuários online e selo colecionável *Campeão da Arena*.
 - **Mensagens & Negócios**: chat com *Chamar Atenção*, mensagens temporárias de 30s, citação de mensagens, figurinhas, simulação de chamadas voz/vídeo e transferências PIX/WeChat Pay no chat, integrado ao **Marketplace** (**Venda**, **Doação**, **Troca** e **Leilão** com lances ao vivo).
 
 ---
@@ -45,6 +46,7 @@ SocialSphere/
     │   │   ├── collections.ts        # Painéis salvos, candidaturas, propostas e indicações de vagas
     │   │   ├── communityVoting.ts    # Cálculo e ordenação de votos estilo Reddit
     │   │   ├── forum.ts              # Criação, respostas e melhor resposta do fórum
+    │   │   ├── games.ts              # Arena de Jogos, rankings, desafios online e motores Liga 4 / 2048 / Termo
     │   │   ├── invites.ts            # Emissão e resgate de convites para novos usuários
     │   │   ├── marketplace.ts        # Modalidades (venda/doação/troca/leilão) e validação de lances
     │   │   ├── messages.ts           # Mensagens temporárias e formatação de chat
@@ -91,7 +93,7 @@ SocialSphere/
     └── presentation/                 # Camada 4 — Interface e Contextos Delimitados (Bounded Contexts)
         ├── App.tsx                   # Orquestrador raiz + ErrorPage fallback
         ├── layout/                   # Header, LeftSidebar, RightSidebar, Breadcrumb, MobileBottomNav
-        └── features/                 # analytics, community, errors, feed, forum, friends, jobs,
+        └── features/                 # analytics, community, errors, feed, forum, friends, games, jobs,
                                       # landing, marketplace, messages, profile, search, settings, videos
 ```
 
@@ -134,8 +136,8 @@ Em clones Git locais, execute `npm run prepare` (caso não tenha rodado na insta
 npm test
 ```
 O comando executa sequencialmente:
-1. **`npm run test:unit`** (`node --test tests/*.test.ts`) — **49 testes** cobrindo regras DDD de domínio, segurança (CSRF, XSS, SQLi, `mime + file-type`), convites, indicações, marketplace, fórum, analytics, SEO e benchmarks de estresse (10 mil a 50 mil operações).
-2. **`npm run test:ui`** (`vitest run`) — **3 testes React** em [`tests/stack2Ui.test.tsx`](tests/stack2Ui.test.tsx) com **Vitest + React Testing Library + JSDOM** testando filtros, Tabela Comparativa, Analytics e área de configuração de perfil/links.
+1. **`npm run test:unit`** (`node --test tests/*.test.ts`) — **54 testes** cobrindo regras DDD de domínio, segurança (CSRF, XSS, SQLi, `mime + file-type`), convites, indicações, jogos (motores, ranking e desafios), marketplace, fórum, analytics, SEO e benchmarks de estresse (10 mil a 50 mil operações).
+2. **`npm run test:ui`** (`vitest run`) — **4 testes React** em [`tests/stack2Ui.test.tsx`](tests/stack2Ui.test.tsx) com **Vitest + React Testing Library + JSDOM** testando filtros, Tabela Comparativa, Analytics, Arena de Jogos e área de configuração de perfil/links.
 
 Para rodar os testes **Playwright E2E** completos no navegador Chromium:
 ```bash

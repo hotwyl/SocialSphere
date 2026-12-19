@@ -41,6 +41,11 @@ export interface UserInvite {
   joinedUserId?: string;
 }
 
+export interface UserSkill {
+  name: string;
+  endorsedBy: string[];
+}
+
 export interface User {
   id: string;
   name: string;
@@ -60,6 +65,11 @@ export interface User {
   location: string;
   role: string;
   education?: string;
+  skills?: UserSkill[];
+  interests?: string[];
+  fans?: string[];
+  luvsCount?: number;
+  luvsBy?: string[];
   profileTheme?: ProfileThemeId;
   profileSong?: ProfileSong;
   topFriends?: string[];
@@ -130,11 +140,36 @@ export interface PostPoll {
 
 export type ReactionType = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry';
 
+export type PostMood =
+  | 'café'
+  | 'codando'
+  | 'ouvindo'
+  | 'fotografando'
+  | 'pensando'
+  | 'celebrando'
+  | 'lançando';
+
+export type PostPhotoFilter = 'original' | 'vintage' | 'bw' | 'sunset' | 'polaroid';
+
+export interface CommunityNote {
+  id: string;
+  authorId: string;
+  text: string;
+  timestamp: string;
+  helpfulVotes: string[];
+  notHelpfulVotes: string[];
+}
+
 export interface Post {
   id: string;
   authorId: string;
   content: string;
   image?: string;
+  images?: string[];
+  photoFilter?: PostPhotoFilter;
+  mood?: PostMood;
+  postKind?: 'standard' | 'journal';
+  articleTitle?: string;
   timestamp: string;
   visibility: PostVisibility;
   likes: string[];
@@ -147,6 +182,7 @@ export interface Post {
   savedBoards?: Record<string, string>;
   threadParts?: string[];
   circleFilter?: FriendCircle;
+  communityNotes?: CommunityNote[];
 }
 
 export interface Story {
@@ -179,6 +215,13 @@ export interface Message {
     amount: string;
     note: string;
   };
+  audioNote?: {
+    duration: string;
+    waveform: number[];
+  };
+  reactions?: Record<string, string[]>;
+  poll?: PostPoll;
+  readBy?: string[];
 }
 
 export interface Conversation {
@@ -186,6 +229,10 @@ export interface Conversation {
   participantIds: string[];
   messages: Message[];
   unreadCount?: number;
+  isGroup?: boolean;
+  groupName?: string;
+  groupAvatarBg?: string;
+  pinnedMessageId?: string;
 }
 
 export interface Scrap {
@@ -260,6 +307,14 @@ export interface CommunityTopic {
   downvotes?: string[];
 }
 
+export interface CommunityChatMessage {
+  id: string;
+  authorId: string;
+  text: string;
+  timestamp: string;
+  reactions?: Record<string, string[]>;
+}
+
 export interface Community {
   id: string;
   name: string;
@@ -273,6 +328,50 @@ export interface Community {
   isLive?: boolean;
   liveTitle?: string;
   isChannel?: boolean;
+  communityChat?: CommunityChatMessage[];
+  voiceParticipantIds?: string[];
+}
+
+export interface CommunityEvent {
+  id: string;
+  title: string;
+  description: string;
+  dateLabel: string;
+  timeLabel: string;
+  location: string;
+  modality: 'Presencial' | 'Online';
+  category: 'Encontro' | 'Workshop' | 'Live & Talk' | 'Reencontro de Turma' | 'Cultural';
+  organizerId: string;
+  communityId?: string;
+  coverImage?: string;
+  goingIds: string[];
+  interestedIds: string[];
+  timestamp: string;
+}
+
+export interface LocalWhisperReply {
+  id: string;
+  text: string;
+  timestamp: string;
+}
+
+export interface LocalWhisper {
+  id: string;
+  city: string;
+  text: string;
+  topicTag?: string;
+  timestamp: string;
+  upvotes: string[];
+  downvotes: string[];
+  replies: LocalWhisperReply[];
+}
+
+export interface LiveChatMessage {
+  id: string;
+  authorId: string;
+  text: string;
+  timestamp: string;
+  tipAmount?: string;
 }
 
 export type MarketplaceListingType = 'venda' | 'doacao' | 'troca' | 'leilao';
@@ -310,6 +409,9 @@ export interface VideoPost {
   comments: Comment[];
   format?: 'landscape' | 'short';
   musicTrack?: string;
+  duetFromVideoId?: string;
+  duetFromTitle?: string;
+  loopSixSeconds?: boolean;
 }
 
 export interface FriendRequest {
@@ -359,7 +461,69 @@ export interface JobOpportunity {
   referrals?: JobReferral[];
 }
 
-export type NotificationType = 'like' | 'comment' | 'scrap' | 'testimonial' | 'question' | 'friend_request' | 'community' | 'message';
+export type GameId =
+  | 'plataforma-salto'
+  | 'plataforma-torre'
+  | 'duelo-liga4'
+  | 'duelo-trivia'
+  | 'social-2048'
+  | 'social-termo';
+
+export type GameCategory = 'plataforma' | 'duelo' | 'redes-sociais';
+
+export interface GameDefinition {
+  id: GameId;
+  title: string;
+  subtitle: string;
+  description: string;
+  inspiredBy: string;
+  category: GameCategory;
+  supportsOnlineDuel: boolean;
+  controlsHint: string;
+  maxValidScore: number;
+  icon: string;
+  gradientClass: string;
+  badgeLabel: string;
+}
+
+export interface GameScoreEntry {
+  id: string;
+  gameId: GameId;
+  userId: string;
+  score: number;
+  wins: number;
+  matchesPlayed: number;
+  updatedAt: string;
+}
+
+export type GameChallengeStatus = 'pending' | 'accepted' | 'completed' | 'declined';
+
+export interface GameChallenge {
+  id: string;
+  gameId: GameId;
+  challengerId: string;
+  opponentId: string;
+  message: string;
+  stakeLabel: string;
+  status: GameChallengeStatus;
+  challengerScore?: number;
+  opponentScore?: number;
+  winnerId?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export type NotificationType =
+  | 'like'
+  | 'comment'
+  | 'scrap'
+  | 'testimonial'
+  | 'question'
+  | 'friend_request'
+  | 'community'
+  | 'message'
+  | 'game_challenge'
+  | 'event';
 
 export interface NotificationItem {
   id: string;
@@ -368,6 +532,6 @@ export interface NotificationItem {
   text: string;
   timestamp: string;
   read: boolean;
-  targetView: 'feed' | 'profile' | 'messages' | 'communities' | 'friends';
+  targetView: 'feed' | 'profile' | 'messages' | 'communities' | 'friends' | 'games' | 'events';
   targetId?: string;
 }

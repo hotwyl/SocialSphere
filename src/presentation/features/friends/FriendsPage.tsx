@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { FriendCircle, JobOpportunity, User, FriendRequest, UserInvite } from '../../../domain/types';
+import type { Community, FriendCircle, JobOpportunity, User, FriendRequest, UserInvite } from '../../../domain/types';
 import type { View } from '../../../domain/navigation';
 import { Card } from '../../../shared/components/Card';
 import { Avatar } from '../../../shared/components/Avatar';
@@ -9,9 +9,15 @@ import { InvitesPanel } from './InvitesPanel';
 import { getCsrfToken, sanitizeText, validateSecureForm } from '../../../infrastructure/security/security';
 import { useDebounce, useGuardedSubmit } from '../../../application/hooks/requestGuard';
 import { FRIEND_CIRCLES } from '../../../domain/rules/socialFeatures';
+import {
+  computeAffinityScore,
+  computeDegreesOfSeparation,
+  hasSharedEducation,
+} from '../../../domain/rules/networkGraph';
 
 interface FriendsPageProps {
   users: User[];
+  communities?: Community[];
   currentUser: User;
   friendRequests: FriendRequest[];
   jobOpportunities?: JobOpportunity[];
@@ -50,6 +56,7 @@ type FriendsTab = 'requests' | 'friends' | 'discover' | 'invites' | 'jobs';
 
 export const FriendsPage: React.FC<FriendsPageProps> = ({
   users,
+  communities = [],
   currentUser,
   friendRequests,
   jobOpportunities = [],
@@ -73,6 +80,7 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
   );
   const [search, setSearch] = useState('');
   const [circleFilter, setCircleFilter] = useState<FriendCircle | 'Todos'>('Todos');
+  const [onlyClassmates, setOnlyClassmates] = useState(false);
   const debouncedSearch = useDebounce(search, 250);
   const [showJobModal, setShowJobModal] = useState(false);
   const [jobTitle, setJobTitle] = useState('');
@@ -98,6 +106,9 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
     return list.filter((u) => {
       if (activeTab === 'friends' && circleFilter !== 'Todos') {
         if (currentUser.friendCircles?.[u.id] !== circleFilter) return false;
+      }
+      if (activeTab === 'discover' && onlyClassmates && !hasSharedEducation(currentUser, u)) {
+        return false;
       }
       if (!debouncedSearch.trim()) return true;
       const q = debouncedSearch.toLowerCase();
@@ -397,16 +408,45 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
       )}
 
       {activeTab === 'discover' && (
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Conecte-se usando graus de separação (SixDegrees), afinidade (Friendster/Hi5) e reencontros de turma (Classmates).
+            </p>
+            <button
+              type="button"
+              onClick={() => setOnlyClassmates((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                onlyClassmates
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <i className="fas fa-user-graduate mr-1.5"></i>
+              Mesma Turma ({users.filter((u) => u.id !== currentUser.id && hasSharedEducation(currentUser, u)).length})
+            </button>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
           {filterBySearch(discoverUsers).length === 0 ? (
             <Card className="sm:col-span-2 text-center py-10">
-              <p className="text-sm text-slate-500 dark:text-slate-400">Você já está conectado com todas as pessoas listadas!</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {onlyClassmates
+                  ? 'Nenhum novo membro encontrado na mesma turma.'
+                  : 'Você já está conectado com todas as pessoas listadas!'}
+              </p>
             </Card>
           ) : (
             filterBySearch(discoverUsers).map((person) => {
               const mutuals = person.friends.filter((id) => currentUser.friends.includes(id)).length;
+              const degree = computeDegreesOfSeparation(users, currentUser.id, person.id);
+              const affinity = computeAffinityScore({
+                currentUser,
+                targetUser: person,
+                communities,
+              });
+              const sameClass = hasSharedEducation(currentUser, person);
               return (
-                <Card key={person.id} interactive className="p-4 flex flex-col justify-between gap-4">
+                <Card key={person.id} interactive className="p-4 flex flex-col justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => onNavigate({ type: 'profile', userId: person.id })}
@@ -416,11 +456,25 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 dark:text-slate-100 text-sm hover:underline truncate">{person.name}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{person.role}</p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate">
                         {person.education ? `🎓 ${person.education}` : `${mutuals} amigos em comum`}
                       </p>
                     </div>
                   </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-semibold">
+                      <i className="fas fa-diagram-project mr-1 text-[10px]"></i>
+                      {degree.label}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
+                      {affinity.score}% afinidade
+                    </span>
+                    {sameClass && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                        Mesma Turma
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => onToggleFriend(person.id)}
@@ -432,6 +486,7 @@ export const FriendsPage: React.FC<FriendsPageProps> = ({
               );
             })
           )}
+        </div>
         </div>
       )}
 

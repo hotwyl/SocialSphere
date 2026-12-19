@@ -18,6 +18,7 @@ interface HeaderProps {
   notifications: NotificationItem[];
   unreadMessagesCount: number;
   pendingRequestsCount: number;
+  pendingGameChallengesCount?: number;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onNavigate: (view: View) => void;
@@ -55,6 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
   notifications,
   unreadMessagesCount,
   pendingRequestsCount,
+  pendingGameChallengesCount = 0,
   theme,
   onToggleTheme,
   onNavigate,
@@ -155,6 +157,10 @@ export const Header: React.FC<HeaderProps> = ({
       onNavigate({ type: 'friends' });
     } else if (notif.targetView === 'messages') {
       onNavigate({ type: 'messages' });
+    } else if (notif.targetView === 'games') {
+      onNavigate({ type: 'games' });
+    } else if (notif.targetView === 'events') {
+      onNavigate({ type: 'events' });
     } else {
       onNavigate({ type: 'feed' });
     }
@@ -164,6 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
     { type: 'feed', label: 'Início', icon: 'fas fa-house', tip: 'Feed cronológico e stories' },
     { type: 'friends', label: 'Amigos', icon: 'fas fa-user-group', badge: pendingRequestsCount, tip: 'Solicitações e conexões' },
     { type: 'communities', label: 'Comunidades', icon: 'fas fa-users', tip: 'Grupos temáticos e fóruns' },
+    { type: 'games', label: 'Jogos', icon: 'fas fa-gamepad', badge: pendingGameChallengesCount, tip: 'Jogos, ranking e desafios online' },
     { type: 'videos', label: 'Vídeos', icon: 'fas fa-circle-play', tip: 'Vídeos da comunidade' },
     { type: 'marketplace', label: 'Mercado', icon: 'fas fa-store', tip: 'Classificados entre membros' },
   ];
@@ -184,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </Tooltip>
 
-          <div className="relative hidden md:block w-52 lg:w-64" ref={searchRef}>
+          <div className="relative hidden md:block w-44 xl:w-60" ref={searchRef}>
             <form
               onSubmit={handleSearchSubmit}
               autoComplete="off"
@@ -291,7 +298,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate({ type: item.type } as View)}
-                  className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-all ${
+                  className={`relative flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 transition-all ${
                     isActive
                       ? 'text-white bg-gradient-to-r from-blue-600 to-indigo-600 clay-tile'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
@@ -550,13 +557,42 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      onNavigate({ type: 'games' });
+                      setShowProfileMenu(false);
+                    }}
+                    className="lg:hidden w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <span className="flex items-center gap-3">
+                      <i className="fas fa-gamepad w-4 text-slate-400"></i>
+                      <span>Arena de Jogos</span>
+                    </span>
+                    {pendingGameChallengesCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+                        {pendingGameChallengesCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       onNavigate({ type: 'videos' });
                       setShowProfileMenu(false);
                     }}
                     className="lg:hidden w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   >
                     <i className="fas fa-circle-play w-4 text-slate-400"></i>
-                    <span>Vídeos da Comunidade</span>
+                    <span>Vídeos, Shorts &amp; Lives</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate({ type: 'events' });
+                      setShowProfileMenu(false);
+                    }}
+                    className="lg:hidden w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <i className="fas fa-calendar-days w-4 text-slate-400"></i>
+                    <span>Eventos &amp; Mural Local</span>
                   </button>
                   <button
                     type="button"

@@ -13,8 +13,14 @@
     "marketplace": "Marketplace",
     "jobs": "Empregos & Freelances",
     "analytics": "Analytics & Em Alta",
-    "videos": "Vídeos",
+    "videos": "Vídeos & Lives",
+    "events": "Eventos & Local",
+    "games": "Jogos & Arena",
     "settings": "Configurações"
+  },
+  "games": {
+    "title": "Arena de Jogos & Desafios Online",
+    "subtitle": "Dispute recordes em jogos de plataforma, desafie usuários online e jogue clássicos das redes sociais."
   },
   "analytics": {
     "title": "Analytics & Em Alta (Os Tops)",

@@ -19,6 +19,8 @@ test('Router: converte ida e volta entre Views e rotas amigáveis pt-BR', () => 
     { type: 'feed' as const },
     { type: 'jobs' as const },
     { type: 'analytics' as const },
+    { type: 'games' as const },
+    { type: 'games' as const, gameId: 'social-2048' as const },
     { type: 'forum' as const },
     { type: 'marketplace' as const },
     { type: 'profile' as const, userId: 'user-1' },
@@ -37,6 +39,7 @@ test('Router: converte ida e volta entre Views e rotas amigáveis pt-BR', () => 
   }
 
   assert.deepEqual(pathToView('/rota-desconhecida'), { type: 'error', code: 404 });
+  assert.deepEqual(pathToView('/jogos/desconhecido'), { type: 'error', code: 404 });
 });
 
 test('CASL RBAC/ABAC: restringe edição e exclusão apenas ao autor do recurso', () => {

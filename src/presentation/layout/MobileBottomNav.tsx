@@ -5,6 +5,7 @@ interface MobileBottomNavProps {
   currentView: View;
   unreadMessagesCount: number;
   pendingRequestsCount: number;
+  pendingGameChallengesCount?: number;
   onNavigate: (view: View) => void;
 }
 
@@ -12,6 +13,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   currentView,
   unreadMessagesCount,
   pendingRequestsCount,
+  pendingGameChallengesCount = 0,
   onNavigate,
 }) => {
   const items: {
@@ -23,6 +25,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     { type: 'feed', label: 'Início', icon: 'fas fa-house' },
     { type: 'friends', label: 'Amigos', icon: 'fas fa-user-group', badge: pendingRequestsCount },
     { type: 'communities', label: 'Grupos', icon: 'fas fa-users' },
+    { type: 'games', label: 'Jogos', icon: 'fas fa-gamepad', badge: pendingGameChallengesCount },
     { type: 'messages', label: 'Chat', icon: 'fas fa-comment-dots', badge: unreadMessagesCount },
     { type: 'marketplace', label: 'Mercado', icon: 'fas fa-store' },
   ];
@@ -32,7 +35,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       aria-label="Navegação inferior móvel"
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 glass-surface border-t border-slate-200/80 dark:border-slate-800 pb-safe"
     >
-      <div className="grid grid-cols-5 h-14 max-w-lg mx-auto px-1">
+      <div className="grid grid-cols-6 h-14 max-w-lg mx-auto px-1">
         {items.map((item) => {
           const isActive = currentView.type === item.type;
           return (

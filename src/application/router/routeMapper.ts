@@ -1,4 +1,5 @@
 import type { View } from '../../domain/navigation.ts';
+import { isValidGameId } from '../../domain/rules/games.ts';
 
 /**
  * Converte uma `View` do SocialSphere no caminho URL compatível com React Router 7.
@@ -29,6 +30,10 @@ export function viewToPath(view: View): string {
       return '/analytics';
     case 'videos':
       return '/videos';
+    case 'events':
+      return '/eventos';
+    case 'games':
+      return view.gameId ? `/jogos/${encodeURIComponent(view.gameId)}` : '/jogos';
     case 'settings':
       return '/configuracoes';
     case 'hashtag':
@@ -73,6 +78,12 @@ export function pathToView(pathname: string, search = ''): View {
   if (cleanPath === '/empregos') return { type: 'jobs' };
   if (cleanPath === '/analytics') return { type: 'analytics' };
   if (cleanPath === '/videos') return { type: 'videos' };
+  if (cleanPath === '/eventos') return { type: 'events' };
+  if (cleanPath === '/jogos') return { type: 'games' };
+  if (cleanPath.startsWith('/jogos/')) {
+    const rawGameId = decodeURIComponent(cleanPath.slice('/jogos/'.length));
+    return isValidGameId(rawGameId) ? { type: 'games', gameId: rawGameId } : { type: 'error', code: 404 };
+  }
   if (cleanPath === '/configuracoes') return { type: 'settings' };
   if (cleanPath.startsWith('/hashtag/')) {
     const tag = decodeURIComponent(cleanPath.slice('/hashtag/'.length));

@@ -21,9 +21,15 @@ interface MessagesPageProps {
       sticker?: string;
       callSummary?: Message['callSummary'];
       payment?: Message['payment'];
+      audioNote?: Message['audioNote'];
+      poll?: Message['poll'];
     }
   ) => void;
   onStartChatWithUser: (userId: string) => string;
+  onCreateGroup?: (groupName: string, memberIds: string[]) => string | null;
+  onReactMessage?: (conversationId: string, messageId: string, emoji: string) => void;
+  onVoteChatPoll?: (conversationId: string, messageId: string, optionId: string) => void;
+  onPinMessage?: (conversationId: string, messageId: string | undefined) => void;
   onMarkConversationRead: (conversationId: string) => void;
   onNavigate: (view: View) => void;
   onSecurityAlert?: (message: string) => void;
@@ -36,6 +42,10 @@ export const MessagesPage: React.FC<MessagesPageProps> = ({
   initialConversationId,
   onSendMessage,
   onStartChatWithUser,
+  onCreateGroup,
+  onReactMessage,
+  onVoteChatPoll,
+  onPinMessage,
   onMarkConversationRead,
   onNavigate,
   onSecurityAlert,
@@ -64,6 +74,15 @@ export const MessagesPage: React.FC<MessagesPageProps> = ({
     const convoId = onStartChatWithUser(userId);
     setSelectedConversationId(convoId);
     setMobileShowChat(true);
+  };
+
+  const handleCreateGroup = (groupName: string, memberIds: string[]) => {
+    if (!onCreateGroup) return;
+    const newId = onCreateGroup(groupName, memberIds);
+    if (newId) {
+      setSelectedConversationId(newId);
+      setMobileShowChat(true);
+    }
   };
 
   const handleNudge = () => {
@@ -99,6 +118,8 @@ export const MessagesPage: React.FC<MessagesPageProps> = ({
             selectedConversationId={selectedConversationId}
             onSelectConversation={handleSelectConversation}
             onStartChatWithUser={handleStartChat}
+            onCreateGroup={onCreateGroup ? handleCreateGroup : undefined}
+            onSecurityAlert={onSecurityAlert}
           />
         </div>
 
@@ -110,6 +131,9 @@ export const MessagesPage: React.FC<MessagesPageProps> = ({
               currentUser={currentUser}
               users={users}
               onSendMessage={onSendMessage}
+              onReactMessage={onReactMessage}
+              onVoteChatPoll={onVoteChatPoll}
+              onPinMessage={onPinMessage}
               onNudge={handleNudge}
               onNavigate={onNavigate}
               onBackMobile={() => setMobileShowChat(false)}

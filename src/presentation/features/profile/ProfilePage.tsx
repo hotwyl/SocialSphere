@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import type { FriendCircle, MarketplaceItem, Post, PostPoll, User, Scrap, Testimonial, ProfileQuestion, PostVisibility, OrkutRatings as OrkutRatingsType } from '../../../domain/types';
+import type { Community, MarketplaceItem, Post, PostPoll, User, Scrap, Testimonial, ProfileQuestion, PostVisibility, OrkutRatings as OrkutRatingsType } from '../../../domain/types';
 import type { View } from '../../../domain/navigation';
 import { ProfileHeader } from './ProfileHeader';
-import { CreatePost } from '../feed/CreatePost';
+import { CreatePost, type CreatePostExtra } from '../feed/CreatePost';
 import { PostCard } from '../feed/PostCard';
 import { PhotoGrid } from './PhotoGrid';
 import { FriendsGrid } from './FriendsGrid';
@@ -22,6 +22,7 @@ interface ProfilePageProps {
   user: User;
   currentUser: User;
   users: User[];
+  communities?: Community[];
   posts: Post[];
   scraps: Scrap[];
   testimonials: Testimonial[];
@@ -34,13 +35,18 @@ interface ProfilePageProps {
   onUpdateUser: (updatedUser: User) => void;
   onToggleFriend: (userId: string) => void;
   onStartChat: (userId: string) => void;
+  onToggleFan?: (targetUserId: string) => void;
+  onSendLuv?: (targetUserId: string) => void;
+  onAddSkill?: (skillName: string) => void;
+  onRemoveSkill?: (skillName: string) => void;
+  onEndorseSkill?: (targetUserId: string, skillName: string) => void;
   onVoteRating: (targetUserId: string, category: keyof OrkutRatingsType, stars: number) => void;
   onAddPost: (
     content: string,
     visibility: PostVisibility,
     image?: string,
     poll?: PostPoll,
-    extra?: { threadParts?: string[]; circleFilter?: FriendCircle }
+    extra?: CreatePostExtra
   ) => void;
   onUpdatePost: (postId: string, updates: { content: string; visibility: PostVisibility }) => void;
   onDeletePost: (postId: string) => void;
@@ -50,6 +56,9 @@ interface ProfilePageProps {
   onAddComment: (postId: string, text: string) => void;
   onDeleteComment: (postId: string, commentId: string) => void;
   onSharePost: (post: Post) => void;
+  onQuotePost?: (post: Post, commentary: string) => void;
+  onAddCommunityNote?: (postId: string, noteText: string) => void;
+  onVoteCommunityNote?: (postId: string, noteId: string, helpful: boolean) => void;
   onAddScrap: (recipientId: string, text: string) => void;
   onDeleteScrap: (scrapId: string) => void;
   onAddTestimonial: (recipientId: string, text: string) => void;
@@ -73,6 +82,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   user,
   currentUser,
   users,
+  communities = [],
   posts,
   scraps,
   testimonials,
@@ -85,6 +95,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onUpdateUser,
   onToggleFriend,
   onStartChat,
+  onToggleFan,
+  onSendLuv,
+  onAddSkill,
+  onRemoveSkill,
+  onEndorseSkill,
   onVoteRating,
   onAddPost,
   onUpdatePost,
@@ -95,6 +110,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onAddComment,
   onDeleteComment,
   onSharePost,
+  onQuotePost,
+  onAddCommunityNote,
+  onVoteCommunityNote,
   onAddScrap,
   onDeleteScrap,
   onAddTestimonial,
@@ -169,12 +187,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       <ProfileHeader
         user={user}
+        currentUser={currentUser}
+        users={users}
+        communities={communities}
         isCurrentUser={isCurrentUserProfile}
         isFriend={isFriend}
         onEdit={() => setIsEditingProfile(true)}
         onOpenSettings={() => onNavigate({ type: 'settings' })}
         onToggleFriend={() => onToggleFriend(user.id)}
         onMessage={() => onStartChat(user.id)}
+        onToggleFan={onToggleFan ? () => onToggleFan(user.id) : undefined}
+        onSendLuv={onSendLuv ? () => onSendLuv(user.id) : undefined}
+        onAddSkill={onAddSkill}
+        onRemoveSkill={onRemoveSkill}
+        onEndorseSkill={onEndorseSkill ? (skill) => onEndorseSkill(user.id, skill) : undefined}
+        onSecurityAlert={onSecurityAlert}
       />
 
       <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
@@ -323,6 +350,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       onAddComment={onAddComment}
                       onDeleteComment={onDeleteComment}
                       onShare={() => onSharePost(post)}
+                      onQuotePost={onQuotePost}
+                      onAddCommunityNote={onAddCommunityNote}
+                      onVoteCommunityNote={onVoteCommunityNote}
                       onSecurityAlert={onSecurityAlert}
                     />
                   );

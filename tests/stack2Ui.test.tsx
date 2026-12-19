@@ -10,7 +10,8 @@ import { defineAbilitiesFor } from '../src/domain/rules/abilities';
 import { JobsPage } from '../src/presentation/features/jobs/JobsPage';
 import { AnalyticsPage } from '../src/presentation/features/analytics/AnalyticsPage';
 import { NotificationSettingsPage } from '../src/presentation/features/settings/NotificationSettingsPage';
-import { COMMUNITIES, DEFAULT_PRIVACY_PREFERENCES, FORUM_THREADS, JOB_OPPORTUNITIES, MARKETPLACE_ITEMS, NOTIFICATION_SETTINGS, POSTS, PROFILE_QUESTIONS, USERS, VIDEO_POSTS } from '../src/infrastructure/data/seed';
+import { GamesPage } from '../src/presentation/features/games/GamesPage';
+import { COMMUNITIES, DEFAULT_PRIVACY_PREFERENCES, FORUM_THREADS, GAME_CHALLENGES, GAME_SCORES, JOB_OPPORTUNITIES, MARKETPLACE_ITEMS, NOTIFICATION_SETTINGS, POSTS, PROFILE_QUESTIONS, USERS, VIDEO_POSTS } from '../src/infrastructure/data/seed';
 
 const currentUser = USERS[0];
 
@@ -105,5 +106,34 @@ describe('Stack 2 UI — Vitest + React Testing Library', () => {
       screen.getByRole('heading', { name: /Configuração do Perfil, Bios & Links Externos/i })
     ).toBeInTheDocument();
     expect(screen.getByText(/Portfólio Editorial 2026/i)).toBeInTheDocument();
+  });
+
+  it('renderiza Arena de Jogos com catálogo de plataforma, duelos online e ranking', () => {
+    renderWithStackProviders(
+      <GamesPage
+        users={USERS}
+        currentUser={currentUser}
+        gameScores={GAME_SCORES}
+        gameChallenges={GAME_CHALLENGES}
+        onRecordScore={vi.fn()}
+        onCreateChallenge={vi.fn()}
+        onAcceptChallenge={vi.fn()}
+        onDeclineChallenge={vi.fn()}
+        onShareScorePost={vi.fn()}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Jogos, Ranking & Desafios Online/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Salto Aurora/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2048 Social/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Desafios Online/i }));
+    expect(screen.getByText(/Enviar Desafio para Usuário Online/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ranking & Pódio/i }));
+    expect(screen.getByText(/Pódio Geral da Comunidade/i)).toBeInTheDocument();
   });
 });

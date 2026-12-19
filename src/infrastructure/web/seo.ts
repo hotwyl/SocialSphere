@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { View } from '../../domain/navigation';
 import type { User, Community } from '../../domain/types';
+import { getGameById } from '../../domain/rules/games.ts';
 import type { BreadcrumbItem } from '../../presentation/layout/Breadcrumb';
 
 interface PageSeoConfig {
@@ -155,13 +156,37 @@ export function resolvePageSeo(params: {
       };
     case 'videos':
       return {
-        title: 'Vídeos da Comunidade | SocialSphere',
+        title: 'Vídeos, Shorts e Transmissões Ao Vivo | SocialSphere',
         description:
-          'Assista a bastidores, tutoriais, viagens e histórias em vídeo publicadas pelos criadores do SocialSphere.',
-        keywords: 'vídeos online, tutoriais, fotografia, tecnologia, arte, SocialSphere',
+          'Assista a bastidores, Shorts verticais com duetos, tutoriais e salas de transmissão ao vivo interativas no SocialSphere.',
+        keywords: 'vídeos online, shorts, reels, transmissão ao vivo, duetos, SocialSphere',
         schemaType: 'CollectionPage',
         pathSegment: '/videos',
       };
+    case 'events':
+      return {
+        title: 'Eventos, Reencontros & Mural Local | SocialSphere',
+        description:
+          'Confirme presença em encontros comunitários, reencontros de turma e acompanhe o mural anônimo da sua cidade no SocialSphere.',
+        keywords: 'eventos, rsvp, reencontro de turma, mural local, comunidade, SocialSphere',
+        schemaType: 'CollectionPage',
+        pathSegment: '/eventos',
+      };
+    case 'games': {
+      const targetGame = params.view.gameId ? getGameById(params.view.gameId) : undefined;
+      return {
+        title: targetGame
+          ? `${targetGame.title} – Arena de Jogos | SocialSphere`
+          : 'Arena de Jogos, Ranking e Duelos Online | SocialSphere',
+        description: targetGame
+          ? `${targetGame.description} Inspire-se em ${targetGame.inspiredBy} e dispute o ranking entre usuários no SocialSphere.`
+          : 'Jogue jogos de plataforma com ranking entre usuários, desafie membros online em duelos 1v1 e curta sucessos populares das redes sociais.',
+        keywords:
+          'jogos online, jogos de plataforma, ranking entre jogadores, desafio 1v1, 2048, liga 4, termo, quiz, SocialSphere',
+        schemaType: 'CollectionPage',
+        pathSegment: targetGame ? `/jogos/${targetGame.id}` : '/jogos',
+      };
+    }
     case 'settings':
       return {
         title: 'Configurações, Tema e Privacidade Global | SocialSphere',

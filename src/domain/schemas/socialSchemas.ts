@@ -120,8 +120,57 @@ export const JobReferralSchema = z.object({
   note: safeTextField('Motivo da indicação', 8, 500),
 });
 
+export const GameChallengeSchema = z.object({
+  gameId: z.enum([
+    'plataforma-salto',
+    'plataforma-torre',
+    'duelo-liga4',
+    'duelo-trivia',
+    'social-2048',
+    'social-termo',
+  ]),
+  opponentId: safeTextField('Oponente', 2, 60),
+  stakeLabel: safeTextField('Título da disputa', 3, 60),
+  message: safeTextField('Recado de desafio', 4, 240),
+});
+
 export const FileUploadPolicySchema = z.object({
   fileName: z.string().min(1).max(160),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
   sizeBytes: z.number().int().positive().max(5 * 1024 * 1024, 'Arquivo excede o limite de 5 MB.'),
+});
+
+export const CommunityEventSchema = z.object({
+  title: safeTextField('Título do evento', 4, 100),
+  description: safeTextField('Descrição do evento', 8, 600),
+  dateLabel: safeTextField('Data', 2, 40),
+  timeLabel: safeTextField('Horário', 2, 20),
+  location: safeTextField('Local ou link', 2, 100),
+  modality: z.enum(['Presencial', 'Online']),
+  category: z.enum(['Encontro', 'Workshop', 'Live & Talk', 'Reencontro de Turma', 'Cultural']),
+});
+
+export const LocalWhisperSchema = z.object({
+  city: safeTextField('Cidade', 2, 60),
+  text: safeTextField('Mensagem local', 4, 280),
+  topicTag: z
+    .string()
+    .trim()
+    .max(24, 'Tag deve ter no máximo 24 caracteres.')
+    .refine((val) => !val || (!hasXssPattern(val) && !hasSqlInjectionPattern(val)), {
+      message: 'Tag contém conteúdo não permitido.',
+    }),
+});
+
+export const CommunityNoteSchema = z.object({
+  text: safeTextField('Nota de contexto', 8, 320),
+});
+
+export const UserSkillSchema = z.object({
+  name: safeTextField('Competência', 2, 40),
+});
+
+export const GroupChatSchema = z.object({
+  groupName: safeTextField('Nome do grupo', 3, 60),
+  memberIds: z.array(z.string().min(1)).min(2, 'Selecione pelo menos 2 amigos para criar um grupo.'),
 });

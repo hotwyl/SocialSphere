@@ -7,6 +7,8 @@ export type AppSubject =
   | 'JobOpportunity'
   | 'MarketplaceItem'
   | 'ForumThread'
+  | 'CommunityEvent'
+  | 'LocalWhisper'
   | 'Profile'
   | 'Analytics'
   | 'all';
@@ -21,16 +23,28 @@ export type AppAbility = MongoAbility<[AppAction, AppSubject]>;
 export function defineAbilitiesFor(currentUser?: Pick<User, 'id' | 'isFounder'> | null): AppAbility {
   const { can, cannot, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
 
-  can('read', ['Post', 'JobOpportunity', 'MarketplaceItem', 'ForumThread', 'Profile', 'Analytics']);
+  can('read', [
+    'Post',
+    'JobOpportunity',
+    'MarketplaceItem',
+    'ForumThread',
+    'CommunityEvent',
+    'LocalWhisper',
+    'Profile',
+    'Analytics',
+  ]);
 
   if (!currentUser?.id) {
     cannot(['create', 'update', 'delete', 'apply'], 'all');
     return build();
   }
 
-  can(['create', 'apply'], ['Post', 'JobOpportunity', 'MarketplaceItem', 'ForumThread']);
+  can(['create', 'apply'], ['Post', 'JobOpportunity', 'MarketplaceItem', 'ForumThread', 'CommunityEvent', 'LocalWhisper']);
   can(['update', 'delete'], ['Post', 'JobOpportunity', 'ForumThread'], {
     authorId: currentUser.id,
+  } as Record<string, unknown>);
+  can(['update', 'delete'], 'CommunityEvent', {
+    organizerId: currentUser.id,
   } as Record<string, unknown>);
   can(['update', 'delete'], 'MarketplaceItem', {
     sellerId: currentUser.id,
