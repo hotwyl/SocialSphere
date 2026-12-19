@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /src/
+Disallow: /busca
+Disallow: /erro/
 
+Sitemap: https://socialsphere.app/sitemap.xml

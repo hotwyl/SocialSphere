@@ -1,0 +1,39 @@
+{
+  "app": {
+    "name": "SocialSphere",
+    "tagline": "Sua rede social completa em português (pt-BR)",
+    "footer": "sistema desenvolvido pelo desenvolvedor HOTWYL | WILLFROMBRASIL."
+  },
+  "nav": {
+    "feed": "Feed Inicial",
+    "friends": "Amigos",
+    "communities": "Comunidades",
+    "forum": "Fórum",
+    "messages": "Mensagens",
+    "marketplace": "Marketplace",
+    "jobs": "Empregos & Freelances",
+    "analytics": "Analytics & Em Alta",
+    "videos": "Vídeos",
+    "settings": "Configurações"
+  },
+  "analytics": {
+    "title": "Analytics & Em Alta (Os Tops)",
+    "subtitle": "Indicadores da SocialSphere, métricas pessoais de alcance e pódio atualizado da comunidade.",
+    "tabs": {
+      "overview": "Visão Geral",
+      "table": "Tabela Analítica",
+      "posts": "Top Posts",
+      "videos": "Top Vídeos",
+      "creators": "Top Criadores",
+      "communities": "Comunidades & Fórum"
+    }
+  },
+  "jobs": {
+    "title": "Empregos & Freelances",
+    "publish": "Publicar Vaga ou Freelance",
+    "apply": "Candidatar-se",
+    "propose": "Enviar Proposta",
+    "viewCards": "Cartões",
+    "viewTable": "Tabela Comparativa"
+  }
+}
