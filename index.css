@@ -1,0 +1,192 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200;
+  }
+
+  button, a, [role="button"] {
+    cursor: pointer;
+  }
+
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-600 dark:outline-blue-400;
+  }
+}
+
+/* ==========================================================================
+   Modern Web Design Trends System:
+   Aurora Mesh · Glassmorphism · Soft Neumorphism · Tactile Claymorphism
+   ========================================================================== */
+
+/* Subtle Atmospheric Aurora Canvas */
+.aurora-canvas {
+  background-color: #f4f7fb;
+  background-image:
+    radial-gradient(at 8% 4%, rgba(37, 99, 235, 0.09) 0px, transparent 48%),
+    radial-gradient(at 92% 8%, rgba(14, 165, 233, 0.08) 0px, transparent 44%),
+    radial-gradient(at 52% 96%, rgba(99, 102, 241, 0.07) 0px, transparent 50%);
+}
+
+.dark .aurora-canvas {
+  background-color: #020617;
+  background-image:
+    radial-gradient(at 10% 4%, rgba(37, 99, 235, 0.16) 0px, transparent 46%),
+    radial-gradient(at 92% 10%, rgba(14, 165, 233, 0.12) 0px, transparent 44%),
+    radial-gradient(at 50% 96%, rgba(79, 70, 229, 0.11) 0px, transparent 52%);
+}
+
+/* Glassmorphism Surface */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+.dark .glass-surface {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+}
+
+/* Soft Neumorphic Elevated Card */
+.surface-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 8px 24px -12px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .surface-card {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(30, 41, 59, 0.95);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 12px 28px -14px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Tactile Claymorphic Accent Tile & Primary Button */
+.clay-tile {
+  box-shadow:
+    0 10px 20px -10px rgba(37, 99, 235, 0.28),
+    inset 0 -3px 6px rgba(15, 23, 42, 0.08),
+    inset 0 2px 4px rgba(255, 255, 255, 0.55);
+}
+
+.dark .clay-tile {
+  box-shadow:
+    0 10px 22px -10px rgba(37, 99, 235, 0.45),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 2px rgba(255, 255, 255, 0.18);
+}
+
+.neu-inset {
+  box-shadow:
+    inset 2px 2px 5px rgba(15, 23, 42, 0.06),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.8);
+}
+
+.dark .neu-inset {
+  box-shadow:
+    inset 2px 2px 6px rgba(0, 0, 0, 0.35),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.03);
+}
+
+/* Safe area padding for mobile bottom navigation */
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+/* SweetAlert2 Theme Polish */
+.swal2-popup.ss-swal-popup {
+  border-radius: 1.25rem !important;
+  font-family: var(--font-sans) !important;
+  padding: 1.5rem !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.22) !important;
+}
+
+.dark .swal2-popup.ss-swal-popup {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #1e293b !important;
+}
+
+.swal2-title.ss-swal-title {
+  font-family: var(--font-display) !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+}
+
+.swal2-html-container.ss-swal-html {
+  font-size: 0.875rem !important;
+  line-height: 1.6 !important;
+}
+
+.swal2-popup.ss-swal-toast {
+  border-radius: 0.95rem !important;
+  padding: 0.65rem 1rem !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.2) !important;
+}
+
+.dark .swal2-popup.ss-swal-toast {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+}
+
+@keyframes shake {
+  10%, 90% { transform: translate3d(-1px, 0, 0); }
+  20%, 80% { transform: translate3d(2px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+  40%, 60% { transform: translate3d(4px, 0, 0); }
+}
+
+.shake {
+  animation: shake 0.82s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .shake,
+  .animate-fade-in {
+    animation: none !important;
+  }
+}
